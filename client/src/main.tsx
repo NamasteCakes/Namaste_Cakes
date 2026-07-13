@@ -3,6 +3,25 @@ import {createRoot} from 'react-dom/client';
 import App from './App.tsx';
 import './index.css';
 
+// Global fetch interceptor to support dynamic backend API base URL (Vercel to Render proxy)
+const originalFetch = window.fetch;
+try {
+  Object.defineProperty(window, "fetch", {
+    configurable: true,
+    enumerable: true,
+    writable: true,
+    value: async (input: RequestInfo | URL, init?: RequestInit) => {
+      const apiBase = (import.meta as any).env.VITE_API_URL || "";
+      if (apiBase && typeof input === "string" && input.startsWith("/api")) {
+        return originalFetch(`${apiBase}${input}`, init);
+      }
+      return originalFetch(input, init);
+    }
+  });
+} catch (e) {
+  console.error("Failed to safely define window.fetch, falling back:", e);
+}
+
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <App />
