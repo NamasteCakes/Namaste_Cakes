@@ -1,0 +1,8 @@
+{
+  "name": "Cake Shop Portal",
+  "description": "A comprehensive full-stack cake shop platform featuring an interactive custom cake builder, role-based dashboards for Customers, Staff, and Admins, and complete content management and order tracking.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
