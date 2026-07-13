@@ -22,6 +22,25 @@ try {
   console.error("Failed to safely define window.fetch, falling back:", e);
 }
 
+// Suppress benign Vite WebSocket and HMR errors
+if (typeof window !== "undefined") {
+  window.addEventListener("unhandledrejection", (event) => {
+    const reason = event.reason?.toString() || "";
+    if (reason.includes("WebSocket") || reason.includes("vite") || reason.includes("HMR")) {
+      event.preventDefault();
+      event.stopPropagation();
+    }
+  });
+
+  window.addEventListener("error", (event) => {
+    const message = event.message || "";
+    if (message.includes("WebSocket") || message.includes("vite") || message.includes("HMR")) {
+      event.preventDefault();
+      event.stopPropagation();
+    }
+  });
+}
+
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <App />
