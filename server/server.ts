@@ -5,8 +5,8 @@ import fs from "fs";
 import crypto from "crypto";
 import { createServer as createViteServer } from "vite";
 import { GoogleGenAI } from "@google/genai";
-import { DEFAULT_HOMEPAGE, DEFAULT_PRODUCTS, DEFAULT_CUSTOM_OPTIONS, DEFAULT_COUPONS, DEFAULT_INVENTORY } from "./data";
-import { User, Product, CustomCakeOptions, Order, HomepageContent, Coupon, InventoryItem, RestockRequest, ChatMessage, OrderStatus } from "./types";
+import { DEFAULT_HOMEPAGE, DEFAULT_PRODUCTS, DEFAULT_CUSTOM_OPTIONS, DEFAULT_COUPONS, DEFAULT_INVENTORY, DEFAULT_FESTIVALS, DEFAULT_ADDONS } from "./data";
+import { User, Product, CustomCakeOptions, Order, HomepageContent, Coupon, InventoryItem, RestockRequest, ChatMessage, OrderStatus, DeliveryZone, FestivalEvent, AddonGiftItem } from "./types";
 
 // Initialize Gemini SDK with telemetry headers
 const ai = new GoogleGenAI({
@@ -42,6 +42,9 @@ interface DatabaseSchema {
   coupons: Coupon[];
   inventory: InventoryItem[];
   restockRequests: RestockRequest[];
+  deliveryZones: DeliveryZone[];
+  festivals: FestivalEvent[];
+  addons: AddonGiftItem[];
 }
 
 // Password hashing helper
@@ -60,21 +63,16 @@ function getInitialDatabase(): DatabaseSchema {
       phone: "555-0199",
       addresses: ["123 Sweet Tooth Lane, Frosting Hills", "742 Evergreen Terrace, Springfield"],
       wishlist: ["p1", "p3"],
+      orderCount: 3,
+      referralCode: "REF-JESSICA10",
+      loyaltyPoints: 150,
       passwordHash: hashPassword("customer123"),
-    },
-    {
-      id: "u_staff",
-      name: "Oliver Baker",
-      email: "staff@cakeshop.com",
-      role: "staff" as const,
-      phone: "555-0245",
-      passwordHash: hashPassword("staff123"),
     },
     {
       id: "u_admin",
       name: "Victoria Delights",
       email: "admin@cakeshop.com",
-      role: "admin" as const,
+      role: "shopowner" as const,
       phone: "555-0888",
       passwordHash: hashPassword("admin123"),
     },
@@ -88,8 +86,10 @@ function getInitialDatabase(): DatabaseSchema {
       customerName: "Jessica Smith",
       customerPhone: "555-0199",
       deliveryType: "pickup",
+      pickupOutlet: "Amsterdam Central Bakery Outlet",
       deliveryDateTime: new Date(now.getTime() + 86400000).toISOString().slice(0, 16), // Tomorrow
       status: "Baking",
+      orderStepStatus: "Baking",
       totalPrice: 45.0,
       createdAt: new Date(now.getTime() - 43200000).toISOString(),
       callbackRequested: false,
@@ -115,6 +115,7 @@ function getInitialDatabase(): DatabaseSchema {
       deliveryDateTime: new Date(now.getTime() + 259200000).toISOString().slice(0, 16), // 3 days from now
       deliveryAddress: "123 Sweet Tooth Lane, Frosting Hills",
       status: "Received",
+      orderStepStatus: "Received",
       totalPrice: 118.0,
       createdAt: now.toISOString(),
       callbackRequested: true,
@@ -141,8 +142,8 @@ function getInitialDatabase(): DatabaseSchema {
       messages: [
         {
           id: "m1",
-          sender: "staff",
-          senderName: "Oliver Baker",
+          sender: "shopowner" as const,
+          senderName: "Victoria Delights",
           text: "Hi Jessica! Your heart-shaped custom cake design looks absolutely wonderful. We have allocated a slot for you on your requested delivery date. Would you like a chocolate frosting touch inside, or keep it strictly raspberry?",
           createdAt: new Date(now.getTime() - 600000).toISOString(),
         },
@@ -167,6 +168,13 @@ function getInitialDatabase(): DatabaseSchema {
     coupons: DEFAULT_COUPONS,
     inventory: DEFAULT_INVENTORY,
     restockRequests: [],
+    deliveryZones: [
+      { name: "Amsterdam", lat: 52.3676, lng: 4.9041, radiusKm: 15 },
+      { name: "Utrecht", lat: 52.0907, lng: 5.1214, radiusKm: 12 },
+      { name: "Rotterdam", lat: 51.9244, lng: 4.4777, radiusKm: 12 },
+    ],
+    festivals: DEFAULT_FESTIVALS,
+    addons: DEFAULT_ADDONS,
   };
 }
 
@@ -215,7 +223,7 @@ function authenticate(req: express.Request, res: express.Response, next: express
   next();
 }
 
-function requireRole(roles: ("customer" | "staff" | "admin")[]) {
+function requireRole(roles: ("customer" | "shopowner")[]) {
   return (req: express.Request, res: express.Response, next: express.NextFunction) => {
     const user = (req as any).user;
     if (!user || !roles.includes(user.role)) {
@@ -263,6 +271,44 @@ app.post("/api/auth/register", (req, res) => {
   writeDB(db);
 
   const { passwordHash, ...userResponse } = newUser;
+  res.status(201).json({ token, user: userResponse });
+});
+
+// Register as Shop Owner (requires passcode)
+app.post("/api/auth/register-shopowner", (req, res) => {
+  const { name, email, password, phone, passcode } = req.body;
+  const SHOP_OWNER_PASSCODE = process.env.SHOP_OWNER_PASSCODE || "namaste2024";
+
+  if (!name || !email || !password) {
+    res.status(400).json({ error: "Name, email, and password are required" });
+    return;
+  }
+  if (passcode !== SHOP_OWNER_PASSCODE) {
+    res.status(403).json({ error: "Invalid shop owner passcode" });
+    return;
+  }
+
+  const db = readDB();
+  const existingUser = db.users.find((u) => u.email.toLowerCase() === email.toLowerCase());
+  if (existingUser) {
+    res.status(400).json({ error: "An account with this email already exists" });
+    return;
+  }
+
+  const newOwner = {
+    id: "u_" + crypto.randomUUID(),
+    name,
+    email: email.toLowerCase(),
+    role: "shopowner" as const,
+    phone: phone || "",
+    passwordHash: hashPassword(password),
+  };
+
+  db.users.push(newOwner);
+  const token = crypto.randomBytes(32).toString("hex");
+  db.sessions[token] = newOwner.id;
+  writeDB(db);
+  const { passwordHash, ...userResponse } = newOwner;
   res.status(201).json({ token, user: userResponse });
 });
 
@@ -314,7 +360,7 @@ app.get("/api/products", (req, res) => {
 });
 
 // Admin-only product modification
-app.post("/api/products", authenticate, requireRole(["admin"]), (req, res) => {
+app.post("/api/products", authenticate, requireRole(["shopowner"]), (req, res) => {
   const { name, description, price, image, category, flavors, sizes, allergens } = req.body;
   if (!name || !price || !category) {
     res.status(400).json({ error: "Product name, price, and category are required" });
@@ -342,7 +388,7 @@ app.post("/api/products", authenticate, requireRole(["admin"]), (req, res) => {
   res.status(201).json(newProduct);
 });
 
-app.put("/api/products/:id", authenticate, requireRole(["admin"]), (req, res) => {
+app.put("/api/products/:id", authenticate, requireRole(["shopowner"]), (req, res) => {
   const { id } = req.params;
   const db = readDB();
   const productIndex = db.products.findIndex((p) => p.id === id);
@@ -362,7 +408,7 @@ app.put("/api/products/:id", authenticate, requireRole(["admin"]), (req, res) =>
   res.json(updatedProduct);
 });
 
-app.delete("/api/products/:id", authenticate, requireRole(["admin"]), (req, res) => {
+app.delete("/api/products/:id", authenticate, requireRole(["shopowner"]), (req, res) => {
   const { id } = req.params;
   const db = readDB();
   const initialLen = db.products.length;
@@ -412,7 +458,7 @@ app.post("/api/products/:id/reviews", authenticate, requireRole(["customer"]), (
 });
 
 // Admin Hide / Approve review
-app.put("/api/products/:productId/reviews/:reviewId", authenticate, requireRole(["admin"]), (req, res) => {
+app.put("/api/products/:productId/reviews/:reviewId", authenticate, requireRole(["shopowner"]), (req, res) => {
   const { productId, reviewId } = req.params;
   const { approved } = req.body;
   const db = readDB();
@@ -438,7 +484,7 @@ app.put("/api/products/:productId/reviews/:reviewId", authenticate, requireRole(
 });
 
 // Admin Delete review
-app.delete("/api/products/:productId/reviews/:reviewId", authenticate, requireRole(["admin"]), (req, res) => {
+app.delete("/api/products/:productId/reviews/:reviewId", authenticate, requireRole(["shopowner"]), (req, res) => {
   const { productId, reviewId } = req.params;
   const db = readDB();
   const product = db.products.find((p) => p.id === productId);
@@ -503,6 +549,117 @@ app.delete("/api/wishlist/:productId", authenticate, (req, res) => {
 });
 
 // -------------------------------------------------------------
+// Dual Festival, Celebration Addon & Pickup Store Routes
+// -------------------------------------------------------------
+
+app.get("/api/festivals", (req, res) => {
+  const db = readDB();
+  res.json(db.festivals || DEFAULT_FESTIVALS);
+});
+
+app.get("/api/addons", (req, res) => {
+  const db = readDB();
+  res.json(db.addons || DEFAULT_ADDONS);
+});
+
+app.get("/api/pickup-outlets", (req, res) => {
+  res.json([
+    {
+      id: "outlet_amsterdam",
+      name: "Amsterdam Central Bakery Outlet",
+      address: "Prins Hendrikkade 25, 1012 TM Amsterdam",
+      city: "Amsterdam",
+      lat: 52.3780,
+      lng: 4.8980,
+      hours: "08:00 AM - 08:00 PM Daily",
+      phone: "+31 20 555 0199"
+    },
+    {
+      id: "outlet_utrecht",
+      name: "Utrecht City Center Outlet",
+      address: "Vredenburg 12, 3511 BA Utrecht",
+      city: "Utrecht",
+      lat: 52.0915,
+      lng: 5.1150,
+      hours: "09:00 AM - 07:00 PM Daily",
+      phone: "+31 30 555 0288"
+    },
+    {
+      id: "outlet_rotterdam",
+      name: "Rotterdam Plaza Outlet",
+      address: "Coolsingel 42, 3012 AD Rotterdam",
+      city: "Rotterdam",
+      lat: 51.9215,
+      lng: 4.4790,
+      hours: "09:00 AM - 08:00 PM Daily",
+      phone: "+31 10 555 0377"
+    }
+  ]);
+});
+
+// -------------------------------------------------------------
+// Loyalty & Referral System Routes
+// -------------------------------------------------------------
+
+app.get("/api/loyalty/status", authenticate, (req, res) => {
+  const user = (req as any).user;
+  const db = readDB();
+  const dbUser = db.users.find(u => u.id === user.id);
+  const orderCount = dbUser?.orderCount || 0;
+  
+  let nextMilestoneOrder = 4;
+  let milestoneReward = "10% OFF + Free Celebration Candles";
+  if (orderCount >= 4 && orderCount < 7) {
+    nextMilestoneOrder = 7;
+    milestoneReward = "15% OFF + Free Cupcake Box";
+  } else if (orderCount >= 7 && orderCount < 10) {
+    nextMilestoneOrder = 10;
+    milestoneReward = "25% OFF + Free 1lb Signature Cake";
+  } else if (orderCount >= 10) {
+    nextMilestoneOrder = orderCount + 3;
+    milestoneReward = "VIP 20% OFF + Deluxe Gift Box";
+  }
+
+  const referralCode = dbUser?.referralCode || `REF-${(user.name.split(" ")[0] || "CAKE").toUpperCase()}${Math.floor(10 + Math.random() * 90)}`;
+  if (dbUser && !dbUser.referralCode) {
+    dbUser.referralCode = referralCode;
+    writeDB(db);
+  }
+
+  res.json({
+    orderCount,
+    nextMilestoneOrder,
+    ordersRemaining: Math.max(0, nextMilestoneOrder - orderCount),
+    milestoneReward,
+    referralCode,
+    loyaltyPoints: dbUser?.loyaltyPoints || orderCount * 50
+  });
+});
+
+app.post("/api/referral/claim", (req, res) => {
+  const { referralCode } = req.body;
+  if (!referralCode) {
+    res.status(400).json({ error: "Referral code is required" });
+    return;
+  }
+
+  const db = readDB();
+  const referringUser = db.users.find(u => u.referralCode?.toUpperCase() === referralCode.trim().toUpperCase());
+  
+  if (!referringUser) {
+    res.status(404).json({ error: "Invalid referral code. Code not found." });
+    return;
+  }
+
+  res.json({
+    success: true,
+    discountPercent: 10,
+    promoCode: "REF-CLAIM10",
+    message: `Referral code verified from ${referringUser.name}! You get 10% OFF your order.`
+  });
+});
+
+// -------------------------------------------------------------
 // Custom Cake Builder Settings Routes
 // -------------------------------------------------------------
 
@@ -511,7 +668,7 @@ app.get("/api/custom-options", (req, res) => {
   res.json(db.customOptions);
 });
 
-app.put("/api/custom-options", authenticate, requireRole(["admin"]), (req, res) => {
+app.put("/api/custom-options", authenticate, requireRole(["shopowner"]), (req, res) => {
   const db = readDB();
   db.customOptions = {
     ...db.customOptions,
@@ -529,7 +686,7 @@ app.get("/api/orders", authenticate, (req, res) => {
   const user = (req as any).user;
   const db = readDB();
 
-  if (user.role === "staff" || user.role === "admin") {
+  if (user.role === "shopowner") {
     res.json(db.orders);
   } else {
     // Customers only see their own orders
@@ -538,65 +695,143 @@ app.get("/api/orders", authenticate, (req, res) => {
   }
 });
 
-app.post("/api/orders", authenticate, (req, res) => {
-  const user = (req as any).user;
-  const { items, deliveryType, deliveryDateTime, deliveryAddress, callbackRequested, promoCode, notes } = req.body;
+app.post("/api/orders", (req, res) => {
+  // Optional auth: Supports registered users OR guest checkout
+  const authHeader = req.headers.authorization;
+  let user: User | undefined = undefined;
+  const db = readDB();
+
+  if (authHeader && authHeader.startsWith("Bearer ")) {
+    const token = authHeader.split(" ")[1];
+    const userId = db.sessions[token];
+    if (userId) {
+      user = db.users.find(u => u.id === userId);
+    }
+  }
+
+  const {
+    items,
+    deliveryType,
+    deliveryDateTime,
+    deliveryTimeSlot,
+    deliveryAddress,
+    pickupOutlet,
+    callbackRequested,
+    promoCode,
+    couponCode,
+    notes,
+    allergyInfo,
+    isGuestOrder,
+    guestName,
+    guestEmail,
+    guestPhone,
+    addonGifts
+  } = req.body;
 
   if (!items || items.length === 0 || !deliveryType || !deliveryDateTime) {
     res.status(400).json({ error: "Items, delivery details, and date are required" });
     return;
   }
 
-  const db = readDB();
+  // Validate guest order contact info if not logged in
+  if (!user && isGuestOrder && (!guestName || !guestPhone)) {
+    res.status(400).json({ error: "Guest Name and Phone Number are required for guest checkout" });
+    return;
+  }
 
-  // Validate coupon if applied
+  // Enforce 2-week minimum booking advance
+  const deliveryDate = new Date(deliveryDateTime);
+  const twoWeeksFromNow = new Date();
+  twoWeeksFromNow.setDate(twoWeeksFromNow.getDate() + 14);
+  if (deliveryDate < twoWeeksFromNow) {
+    res.status(400).json({
+      error: "Orders must be placed at least 2 weeks in advance. Please select a later delivery date.",
+    });
+    return;
+  }
+
+  // Server-side double validation of promo coupon code
+  const codeToVerify = (promoCode || couponCode || "").toString().trim().toUpperCase();
   let discountApplied = 0;
-  if (promoCode) {
-    const coupon = db.coupons.find(c => c.code.toUpperCase() === promoCode.toUpperCase() && c.active);
-    if (coupon) {
-      discountApplied = coupon.discountPercent;
+  if (codeToVerify) {
+    if (codeToVerify === "REF-CLAIM10") {
+      discountApplied = 10;
+    } else {
+      const coupon = db.coupons.find(c => c.code.toUpperCase() === codeToVerify && c.active);
+      if (coupon) {
+        discountApplied = coupon.discountPercent;
+      }
     }
   }
 
-  // Calculate prices
-  let totalPrice = 0;
+  // Calculate items subtotal
+  let subtotal = 0;
   items.forEach((item: any) => {
-    totalPrice += item.price * item.quantity;
+    subtotal += item.price * item.quantity;
   });
 
+  // Calculate add-on gifts total
+  let addonTotal = 0;
+  if (addonGifts && Array.isArray(addonGifts)) {
+    addonGifts.forEach((gift: any) => {
+      addonTotal += (gift.price || 0) * (gift.quantity || 1);
+    });
+  }
+
+  let totalPrice = subtotal + addonTotal;
   if (discountApplied > 0) {
     totalPrice = totalPrice * (1 - discountApplied / 100);
   }
 
-  // Round price
-  totalPrice = Number(totalPrice.toFixed(2));
+  const deliverySurcharge = deliveryType === "delivery" ? 15 : 0;
+  totalPrice = Number((totalPrice + deliverySurcharge).toFixed(2));
+
+  const customerId = user ? user.id : ("guest_" + crypto.randomUUID().slice(0, 8));
+  const customerName = user ? user.name : (guestName || "Guest Customer");
+  const customerPhone = user ? (user.phone || req.body.customerPhone || "555-0100") : (guestPhone || "555-0100");
 
   const newOrder: Order = {
     id: "ORD-" + Math.floor(1000 + Math.random() * 9000),
-    customerId: user.id,
-    customerName: user.name,
-    customerPhone: user.phone || req.body.customerPhone || "555-0100",
+    customerId,
+    customerName,
+    customerPhone,
     items,
     deliveryType,
     deliveryDateTime,
+    deliveryTimeSlot: deliveryTimeSlot || "Standard Booking Slot",
     deliveryAddress,
+    pickupOutlet,
     status: "Received",
+    orderStepStatus: "Received",
     totalPrice,
-    promoCode,
+    promoCode: codeToVerify || undefined,
     discountApplied,
     createdAt: new Date().toISOString(),
     callbackRequested: callbackRequested || false,
     notes: notes || "",
+    allergyInfo: allergyInfo || "",
     messages: [],
+    isGuestOrder: !user,
+    guestEmail: user ? user.email : (guestEmail || ""),
+    addonGifts: addonGifts || []
   };
+
+  // Increment user order count for loyalty tracking if logged in
+  if (user) {
+    const dbUser = db.users.find(u => u.id === user?.id);
+    if (dbUser) {
+      dbUser.orderCount = (dbUser.orderCount || 0) + 1;
+      dbUser.loyaltyPoints = (dbUser.loyaltyPoints || 0) + 50;
+    }
+  }
 
   db.orders.push(newOrder);
   writeDB(db);
   res.status(201).json(newOrder);
 });
 
-// Update order status (Staff / Admin)
-app.put("/api/orders/:id/status", authenticate, requireRole(["staff", "admin"]), (req, res) => {
+// Update order status (Shop Owner)
+app.put("/api/orders/:id/status", authenticate, requireRole(["shopowner"]), (req, res) => {
   const { id } = req.params;
   const { status } = req.body;
 
@@ -643,7 +878,7 @@ app.post("/api/orders/:id/messages", authenticate, (req, res) => {
 
   const newMessage: ChatMessage = {
     id: "m_" + crypto.randomUUID(),
-    sender: user.role,
+    sender: user.role === "shopowner" ? "shopowner" : "customer",
     senderName: user.name,
     text,
     createdAt: new Date().toISOString(),
@@ -657,11 +892,8 @@ app.post("/api/orders/:id/messages", authenticate, (req, res) => {
   res.status(201).json(newMessage);
 });
 
-// -------------------------------------------------------------
-// Inventory Routes
-// -------------------------------------------------------------
-
-app.get("/api/inventory", authenticate, requireRole(["staff", "admin"]), (req, res) => {
+// Inventory Routes (Shop Owner only)
+app.get("/api/inventory", authenticate, requireRole(["shopowner"]), (req, res) => {
   const db = readDB();
   res.json({
     inventory: db.inventory,
@@ -669,7 +901,7 @@ app.get("/api/inventory", authenticate, requireRole(["staff", "admin"]), (req, r
   });
 });
 
-app.post("/api/inventory/restock", authenticate, requireRole(["staff", "admin"]), (req, res) => {
+app.post("/api/inventory/restock", authenticate, requireRole(["shopowner"]), (req, res) => {
   const user = (req as any).user;
   const { itemName, quantity, unit } = req.body;
   if (!itemName || !quantity || !unit) {
@@ -697,7 +929,7 @@ app.post("/api/inventory/restock", authenticate, requireRole(["staff", "admin"])
   res.status(201).json(newRequest);
 });
 
-app.put("/api/inventory/restock/:id", authenticate, requireRole(["admin"]), (req, res) => {
+app.put("/api/inventory/restock/:id", authenticate, requireRole(["shopowner"]), (req, res) => {
   const { id } = req.params;
   const { status } = req.body; // "Completed"
 
@@ -738,7 +970,7 @@ app.put("/api/inventory/restock/:id", authenticate, requireRole(["admin"]), (req
 });
 
 // Direct admin inventory count updates
-app.put("/api/inventory/:id", authenticate, requireRole(["admin"]), (req, res) => {
+app.put("/api/inventory/:id", authenticate, requireRole(["shopowner"]), (req, res) => {
   const { id } = req.params;
   const { quantity, stockLevel } = req.body;
   const db = readDB();
@@ -758,12 +990,12 @@ app.put("/api/inventory/:id", authenticate, requireRole(["admin"]), (req, res) =
 // Coupon Codes Routes
 // -------------------------------------------------------------
 
-app.get("/api/coupons", authenticate, requireRole(["admin"]), (req, res) => {
+app.get("/api/coupons", authenticate, requireRole(["shopowner"]), (req, res) => {
   const db = readDB();
   res.json(db.coupons);
 });
 
-app.post("/api/coupons", authenticate, requireRole(["admin"]), (req, res) => {
+app.post("/api/coupons", authenticate, requireRole(["shopowner"]), (req, res) => {
   const { code, discountPercent } = req.body;
   if (!code || !discountPercent) {
     res.status(400).json({ error: "Coupon code and discount percentage are required" });
@@ -786,7 +1018,7 @@ app.post("/api/coupons", authenticate, requireRole(["admin"]), (req, res) => {
   res.status(201).json(newCoupon);
 });
 
-app.put("/api/coupons/:id", authenticate, requireRole(["admin"]), (req, res) => {
+app.put("/api/coupons/:id", authenticate, requireRole(["shopowner"]), (req, res) => {
   const { id } = req.params;
   const { active } = req.body;
   const db = readDB();
@@ -800,20 +1032,24 @@ app.put("/api/coupons/:id", authenticate, requireRole(["admin"]), (req, res) => 
   res.json(coupon);
 });
 
-app.post("/api/coupons/validate", (req, res) => {
+const handleValidateCoupon = (req: any, res: any) => {
   const { code } = req.body;
-  if (!code) {
+  if (!code || typeof code !== "string" || !code.trim()) {
     res.status(400).json({ error: "Coupon code is required" });
     return;
   }
+  const normalizedCode = code.trim().toUpperCase();
   const db = readDB();
-  const coupon = db.coupons.find((c) => c.code.toUpperCase() === code.toUpperCase() && c.active);
+  const coupon = db.coupons.find((c) => c.code.toUpperCase() === normalizedCode && c.active === true);
   if (!coupon) {
     res.status(404).json({ error: "Invalid or inactive promo code" });
     return;
   }
-  res.json({ valid: true, discountPercent: coupon.discountPercent });
-});
+  res.json({ valid: true, discountPercent: coupon.discountPercent, code: coupon.code, id: coupon.id });
+};
+
+app.post("/api/coupons/validate", handleValidateCoupon);
+app.post("/api/coupons/verify", handleValidateCoupon);
 
 // -------------------------------------------------------------
 // Homepage Content Management
@@ -824,7 +1060,7 @@ app.get("/api/homepage", (req, res) => {
   res.json(db.homepageContent);
 });
 
-app.put("/api/homepage", authenticate, requireRole(["admin"]), (req, res) => {
+app.put("/api/homepage", authenticate, requireRole(["shopowner"]), (req, res) => {
   const db = readDB();
   db.homepageContent = {
     ...db.homepageContent,
@@ -838,15 +1074,15 @@ app.put("/api/homepage", authenticate, requireRole(["admin"]), (req, res) => {
 // User Management (Admin Dashboard)
 // -------------------------------------------------------------
 
-app.get("/api/admin/users", authenticate, requireRole(["admin"]), (req, res) => {
+app.get("/api/admin/users", authenticate, requireRole(["shopowner"]), (req, res) => {
   const db = readDB();
   // Don't return password hashes
   const cleanUsers = db.users.map(({ passwordHash, ...u }) => u);
   res.json(cleanUsers);
 });
 
-// Add / edit staff account
-app.post("/api/admin/users/staff", authenticate, requireRole(["admin"]), (req, res) => {
+// Add / edit staff account (now creates shopowner)
+app.post("/api/admin/users/staff", authenticate, requireRole(["shopowner"]), (req, res) => {
   const { name, email, password } = req.body;
   if (!name || !email || !password) {
     res.status(400).json({ error: "Name, email, and password are required" });
@@ -862,7 +1098,7 @@ app.post("/api/admin/users/staff", authenticate, requireRole(["admin"]), (req, r
     id: "u_" + crypto.randomUUID(),
     name,
     email: email.toLowerCase(),
-    role: "staff" as const,
+    role: "shopowner" as const,
     passwordHash: hashPassword(password),
   };
   db.users.push(newStaff);
@@ -871,8 +1107,7 @@ app.post("/api/admin/users/staff", authenticate, requireRole(["admin"]), (req, r
   res.status(201).json(response);
 });
 
-// Delete user account
-app.delete("/api/admin/users/:id", authenticate, requireRole(["admin"]), (req, res) => {
+app.delete("/api/admin/users/:id", authenticate, requireRole(["shopowner"]), (req, res) => {
   const { id } = req.params;
   if (id === "u_admin") {
     res.status(400).json({ error: "The primary administrator account cannot be deleted." });
@@ -909,7 +1144,55 @@ app.delete("/api/auth/delete-account", authenticate, requireRole(["customer"]), 
 });
 
 // -------------------------------------------------------------
-// AI Smart Cake Assistant (Gemini)
+// Delivery Zones API
+// -------------------------------------------------------------
+
+app.get("/api/delivery-zones", (req, res) => {
+  const db = readDB();
+  res.json({ zones: db.deliveryZones || [] });
+});
+
+app.put("/api/delivery-zones", authenticate, requireRole(["shopowner"]), (req, res) => {
+  const { zones } = req.body;
+  if (!Array.isArray(zones) || zones.length === 0) {
+    res.status(400).json({ error: "An array of delivery zones is required" });
+    return;
+  }
+  const db = readDB();
+  db.deliveryZones = zones;
+  writeDB(db);
+  res.json({ zones: db.deliveryZones });
+});
+
+// -------------------------------------------------------------
+// Geocode Proxy (Nominatim / OpenStreetMap)
+// -------------------------------------------------------------
+
+app.get("/api/geocode", async (req, res) => {
+  const { address } = req.query;
+  if (!address || typeof address !== "string") {
+    res.status(400).json({ error: "Address is required" });
+    return;
+  }
+  try {
+    const url = `https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(address)}&format=json&limit=1`;
+    const response = await fetch(url, {
+      headers: { "User-Agent": "NamasteCake/1.0 (contact@namastecake.nl)" },
+    });
+    const data = (await response.json()) as any[];
+    if (!data || data.length === 0) {
+      res.json({ lat: null, lng: null });
+      return;
+    }
+    res.json({ lat: parseFloat(data[0].lat), lng: parseFloat(data[0].lon), display: data[0].display_name });
+  } catch (err) {
+    console.error("Geocode error:", err);
+    res.json({ lat: null, lng: null });
+  }
+});
+
+// -------------------------------------------------------------
+// AI Smart Cake Assistant (Gemini) — Namaste Cake
 // -------------------------------------------------------------
 
 app.post("/api/gemini/cake-assistant", async (req, res) => {
@@ -919,10 +1202,16 @@ app.post("/api/gemini/cake-assistant", async (req, res) => {
     return;
   }
 
-  const promptContext = `You are "Sugarplum", a friendly, knowledgeable, and creative cake consultation AI assistant for Sweet Delight Bakery.
-Your goal is to guide clients in customizing their dream cake, suggest mouth-watering flavor combinations (e.g., matching chocolate with raspberry compote or lemon with cream cheese), advise on sizing (e.g. 6-inch serves 8-10 people, 2-tier compact serves 30-40), outline pricing estimation rules clearly and warmly, and handle any allergy questions gracefully (pointing out eggless, vegan, and nut options).
+  const promptContext = `You are "Priya", a warm, knowledgeable, and creative cake consultation AI assistant for Namaste Cake — a premium artisan bakery.
+You speak both English and Dutch. Always match the language used by the customer.
 
-Here are the bakery options and pricing rules:
+Key facts about Namaste Cake:
+- We deliver to 3 cities: Amsterdam, Utrecht, and Rotterdam (within ~12-15 km radius of city center)
+- All bookings must be placed at least 2 WEEKS in advance
+- We have allergy-friendly options: gluten-free, nut-free, dairy-free, and vegan cakes available
+- Always ask customers about allergies before finalizing recommendations
+
+Bakery options and pricing:
 1. Shapes: Round, Square, Heart, Hexagon
 2. Tiers:
    - 1 Tier: base price x 1.0 multiplier
@@ -933,18 +1222,22 @@ Here are the bakery options and pricing rules:
 5. Frosting: Swiss Meringue Buttercream ($10), Belgian Chocolate Buttercream ($12), Cream Cheese Frosting ($11), Smooth Rolled Fondant ($20), Coconut Dream Frosting ($12)
 6. Premium Toppings: Fresh Organic Berries ($10), Edible 24K Gold Leaf ($25), Macarons ($12), Edible Pastel Flowers ($15), Rainbow Sprinkles ($5), Roasted Pistachios ($8)
 
-Current custom configuration the customer is looking at:
+Current custom configuration:
 ${JSON.stringify(currentSelection || {}, null, 2)}
 
-Provide a creative, sweet, and descriptive response. Keep your formatting elegant, using friendly paragraphs and occasional list items. Do NOT output long developer code. Suggest specific flavors or decorations to make their celebration perfect! If the GEMINI API is missing, we will fallback gracefully.`;
+Provide creative, warm, and descriptive responses. Use friendly paragraphs and occasional list items. Always:
+- Ask about allergies when discussing cake design
+- Mention the 2-week booking rule when order/delivery comes up
+- Mention delivery cities when asked about delivery or location
+Do NOT output long developer code.`;
 
   try {
     if (!process.env.GEMINI_API_KEY || process.env.GEMINI_API_KEY === "MY_GEMINI_API_KEY") {
       // Graceful fallback if no API key is set
       const responses = [
-        "Oh, that sounds like a delicious idea! For a celebration, I highly recommend pairing our rich Madagascar Vanilla Bean Sponge with our Fresh Raspberry Compote and velvety Swiss Meringue Buttercream. It's a classic crowd-pleaser! What kind of occasion is this cake for?",
-        "How exciting! A Heart-shaped cake looks stunning when dressed in our Signature Cream Cheese Frosting and topped with fresh organic berries. That combination creates an elegant, rustic look. Would you like me to suggest some message inscriptions to write on top?",
-        "For guests with dietary preferences, our Gluten-Free Almond Vanilla sponge paired with our Whipped Coconut Vanilla Cream is absolutely heavenly! It tastes so light and premium, your guests won't even realize it is allergy-friendly. Shall we configure this together?",
+        "Namaste! 🙏 For a beautiful celebration, I recommend our Madagascar Vanilla Bean Sponge with Fresh Raspberry Compote and velvety Swiss Meringue Buttercream. Remember, all orders at Namaste Cake must be placed at least 2 weeks in advance! What occasion are we celebrating?",
+        "Namaste! 🎂 A Heart-shaped cake dressed in Cream Cheese Frosting topped with fresh organic berries creates an elegant, rustic look. We deliver to Amsterdam, Utrecht, and Rotterdam — would you like to check if we deliver to your area?",
+        "Namaste! 🌱 For guests with dietary needs, our Gluten-Free Almond Vanilla sponge with Whipped Coconut Vanilla Cream is heavenly. Always let us know about any allergies when ordering! Shall we configure your allergy-friendly cake?",
       ];
       const randomResponse = responses[Math.floor(Math.random() * responses.length)];
       res.json({ text: randomResponse + " (Note: Running in creative demonstration mode)." });
@@ -966,16 +1259,42 @@ Provide a creative, sweet, and descriptive response. Keep your formatting elegan
   } catch (error: any) {
     console.error("Gemini API Error:", error);
     res.json({
-      text: "Hello! I am Sugarplum, your virtual cake companion. I had a slight hiccup contacting our pastry kitchen, but I'm here to say that your current selection of sponge and frostings sounds incredibly delicious! How can I help you customize your design today?",
+      text: "Namaste! 🙏 I'm Priya, your Namaste Cake assistant! I had a slight hiccup, but I'm here to help. Remember: all orders must be placed 2 weeks in advance, and we deliver to Amsterdam, Utrecht, and Rotterdam. How can I help you today?",
     });
   }
+});
+
+// Legacy staff user endpoint removed — roles consolidated to shopowner
+app.post("/api/admin/users/staff", authenticate, requireRole(["shopowner"]), (req, res) => {
+  const { name, email, password } = req.body;
+  if (!name || !email || !password) {
+    res.status(400).json({ error: "Name, email, and password are required" });
+    return;
+  }
+  const db = readDB();
+  const existing = db.users.find((u) => u.email.toLowerCase() === email.toLowerCase());
+  if (existing) {
+    res.status(400).json({ error: "An account with this email already exists" });
+    return;
+  }
+  const newStaff = {
+    id: "u_" + crypto.randomUUID(),
+    name,
+    email: email.toLowerCase(),
+    role: "shopowner" as const,
+    passwordHash: hashPassword(password),
+  };
+  db.users.push(newStaff);
+  writeDB(db);
+  const { passwordHash, ...response } = newStaff;
+  res.status(201).json(response);
 });
 
 // -------------------------------------------------------------
 // Admin Reports Route
 // -------------------------------------------------------------
 
-app.get("/api/admin/reports", authenticate, requireRole(["admin"]), (req, res) => {
+app.get("/api/admin/reports", authenticate, requireRole(["shopowner"]), (req, res) => {
   const db = readDB();
   
   // Total Revenue

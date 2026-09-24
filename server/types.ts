@@ -1,4 +1,4 @@
-export type UserRole = "customer" | "staff" | "admin";
+export type UserRole = "customer" | "shopowner";
 
 export interface User {
   id: string;
@@ -8,6 +8,10 @@ export interface User {
   phone?: string;
   addresses?: string[];
   wishlist?: string[]; // product IDs
+  orderCount?: number;
+  referralCode?: string;
+  referredBy?: string;
+  loyaltyPoints?: number;
 }
 
 export interface Review {
@@ -32,6 +36,12 @@ export interface Product {
   available: boolean;
   rating: number;
   reviews: Review[];
+  isEggless?: boolean;
+  isSugarless?: boolean;
+  isExpress2Hour?: boolean;
+  recipientTags?: string[];
+  occasionTags?: string[];
+  isAddonGift?: boolean;
 }
 
 export interface CustomCakeSpecs {
@@ -58,11 +68,27 @@ export interface OrderItem {
   customSpecs?: CustomCakeSpecs;
 }
 
+export interface AddonGiftItem {
+  id: string;
+  name: string;
+  price: number;
+  quantity: number;
+  image: string;
+}
+
 export type OrderStatus = "Received" | "Baking" | "Ready" | "Delivered" | "Completed" | "Cancelled";
+export type OrderStepStatus = "Received" | "Baking" | "Decorating" | "Quality Check" | "Out for Delivery" | "Delivered";
+
+export interface DeliveryZone {
+  name: string;
+  lat: number;
+  lng: number;
+  radiusKm: number;
+}
 
 export interface ChatMessage {
   id: string;
-  sender: "customer" | "staff" | "admin";
+  sender: "customer" | "shopowner";
   senderName: string;
   text: string;
   createdAt: string;
@@ -76,15 +102,22 @@ export interface Order {
   items: OrderItem[];
   deliveryType: "delivery" | "pickup";
   deliveryDateTime: string;
+  deliveryTimeSlot?: string;
   deliveryAddress?: string;
+  pickupOutlet?: string;
   status: OrderStatus;
+  orderStepStatus?: OrderStepStatus;
   totalPrice: number;
   promoCode?: string;
   discountApplied?: number;
   createdAt: string;
   callbackRequested: boolean;
   notes?: string;
+  allergyInfo?: string;
   messages?: ChatMessage[];
+  isGuestOrder?: boolean;
+  guestEmail?: string;
+  addonGifts?: AddonGiftItem[];
 }
 
 export interface CustomOption {
@@ -144,3 +177,16 @@ export interface RestockRequest {
   requestedBy: string;
   createdAt: string;
 }
+
+export interface FestivalEvent {
+  id: string;
+  title: string;
+  date: string;
+  type: "nepal" | "western";
+  bannerText: string;
+  code?: string;
+  discountPercent?: number;
+  image: string;
+  active: boolean;
+}
+

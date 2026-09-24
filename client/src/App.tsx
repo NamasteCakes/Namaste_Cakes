@@ -5,14 +5,30 @@ import Homepage from "./components/Homepage";
 import ProductCatalog from "./components/ProductCatalog";
 import CustomCakeBuilder from "./components/CustomCakeBuilder";
 import CustomerDashboard from "./components/CustomerDashboard";
-import StaffDashboard from "./components/StaffDashboard";
+import ShopOwnerDashboard from "./components/ShopOwnerDashboard";
 import AdminDashboard from "./components/AdminDashboard";
 import AuthModal from "./components/AuthModal";
 import AiCakeAssistant from "./components/AiCakeAssistant";
-import { Product, CustomCakeOptions, HomepageContent, User, Coupon } from "./types";
-import { ShoppingBag, X, Calendar, Clock, Trash2, Tag, Check, HelpCircle, ArrowRight } from "lucide-react";
+import AllergyBanner from "./components/AllergyBanner";
+import DeliveryMap from "./components/DeliveryMap";
+
+import { DualFestivalBanner } from "./components/DualFestivalBanner";
+import { LoyaltyReferralBanner } from "./components/LoyaltyReferralBanner";
+import { AddonGiftsSelector } from "./components/AddonGiftsSelector";
+import { MultiFilterCatalog, FilterState } from "./components/MultiFilterCatalog";
+import { StepCakeBuilder } from "./components/StepCakeBuilder";
+import { DemoWhatsAppOrderModal } from "./components/DemoWhatsAppOrderModal";
+import { VisualOrderTracker } from "./components/VisualOrderTracker";
+import { MobileBottomNav } from "./components/MobileBottomNav";
+import { StorePickupMap, PickupOutlet } from "./components/StorePickupMap";
+
+import { Product, CustomCakeOptions, HomepageContent, User, Coupon, FestivalEvent, AddonGiftItem, CustomCakeSpecs } from "./types";
+import { DEFAULT_FESTIVALS, DEFAULT_ADDONS } from "./data";
+import { ShoppingBag, X, Calendar, Clock, Trash2, Tag, Check, AlertTriangle, MessageSquare, MapPin, Sparkles, UserCheck } from "lucide-react";
+import { useLanguage } from "./context/LanguageContext";
 
 export default function App() {
+  const { t } = useLanguage();
   const [user, setUser] = useState<User | null>(null);
   const [token, setToken] = useState<string | null>(null);
   
@@ -20,11 +36,18 @@ export default function App() {
   const [currentTab, setCurrentTab] = useState<string>("home");
   const [isAuthOpen, setIsAuthOpen] = useState(false);
   const [isCartOpen, setIsCartOpen] = useState(false);
+  const [isDemoWhatsAppOpen, setIsDemoWhatsAppOpen] = useState(false);
 
   // Core Store Config & Product State
   const [products, setProducts] = useState<Product[]>([]);
   const [customOptions, setCustomOptions] = useState<CustomCakeOptions | null>(null);
   const [homepageContent, setHomepageContent] = useState<HomepageContent | null>(null);
+  const [festivals, setFestivals] = useState<FestivalEvent[]>(DEFAULT_FESTIVALS);
+  const [addons, setAddons] = useState<AddonGiftItem[]>(DEFAULT_ADDONS);
+  const [selectedAddons, setSelectedAddons] = useState<AddonGiftItem[]>([]);
+  const [pickupOutlets, setPickupOutlets] = useState<PickupOutlet[]>([]);
+  const [selectedOutlet, setSelectedOutlet] = useState<PickupOutlet | null>(null);
+  const [loyaltyStatus, setLoyaltyStatus] = useState<any | null>(null);
   const [loading, setLoading] = useState(true);
 
   // Cart & Checkout states
@@ -40,10 +63,38 @@ export default function App() {
   // Delivery Checkout fields
   const [deliveryType, setDeliveryType] = useState<"pickup" | "delivery">("pickup");
   const [deliveryAddress, setDeliveryAddress] = useState("");
+  const [isDeliveryAddressValid, setIsDeliveryAddressValid] = useState<boolean | null>(null);
   const [deliveryDateTime, setDeliveryDateTime] = useState("");
+  const [deliveryTimeSlot, setDeliveryTimeSlot] = useState("10:00 AM - 01:00 PM");
   const [checkoutNotes, setCheckoutNotes] = useState("");
+  const [allergyInfo, setAllergyInfo] = useState("");
   const [checkoutError, setCheckoutError] = useState("");
   const [checkoutSuccessOrder, setCheckoutSuccessOrder] = useState<any | null>(null);
+
+  // Guest Checkout fields
+  const [isGuestOrder, setIsGuestOrder] = useState(false);
+  const [guestName, setGuestName] = useState("");
+  const [guestEmail, setGuestEmail] = useState("");
+  const [guestPhone, setGuestPhone] = useState("");
+
+  // Multi-Facet Catalog Filters
+  const [filterState, setFilterState] = useState<FilterState>({
+    category: "All",
+    isEggless: false,
+    isSugarless: false,
+    isExpress2Hour: false,
+    recipient: "All",
+    occasion: "All",
+    maxPrice: 300,
+    searchQuery: "",
+  });
+
+  // Compute 14-day minimum booking date
+  const minBookingDate = (() => {
+    const d = new Date();
+    d.setDate(d.getDate() + 14);
+    return d.toISOString().slice(0, 16);
+  })();
 
   // Fetch initial store details
   const fetchStoreDetails = async () => {
@@ -59,6 +110,25 @@ export default function App() {
       const homeRes = await fetch("/api/homepage");
       const homeData = await homeRes.json();
       setHomepageContent(homeData);
+
+      const festRes = await fetch("/api/festivals");
+      if (festRes.ok) {
+        const festData = await festRes.json();
+        setFestivals(festData);
+      }
+
+      const addonRes = await fetch("/api/addons");
+      if (addonRes.ok) {
+        const addonData = await addonRes.json();
+        setAddons(addonData);
+      }
+
+      const outletRes = await fetch("/api/pickup-outlets");
+      if (outletRes.ok) {
+        const outletData = await outletRes.json();
+        setPickupOutlets(outletData);
+        if (outletData.length > 0) setSelectedOutlet(outletData[0]);
+      }
     } catch (err) {
       console.error("Error loading store configurations:", err);
     } finally {
@@ -66,7 +136,7 @@ export default function App() {
     }
   };
 
-  // Check auth session on load
+  // Check auth session & loyalty status on load
   const verifySession = async () => {
     const savedToken = localStorage.getItem("sweet_delight_token");
     if (!savedToken) return;
@@ -79,12 +149,26 @@ export default function App() {
       if (res.ok && data.user) {
         setUser(data.user);
         setToken(savedToken);
+        fetchLoyaltyStatus(savedToken);
       } else {
-        // Clear stale session
         localStorage.removeItem("sweet_delight_token");
       }
     } catch (err) {
       console.error("Session verification failed:", err);
+    }
+  };
+
+  const fetchLoyaltyStatus = async (authToken: string) => {
+    try {
+      const res = await fetch("/api/loyalty/status", {
+        headers: { Authorization: `Bearer ${authToken}` },
+      });
+      if (res.ok) {
+        const data = await res.json();
+        setLoyaltyStatus(data);
+      }
+    } catch (err) {
+      console.error("Loyalty status fetch failed:", err);
     }
   };
 
@@ -93,7 +177,6 @@ export default function App() {
     fetchStoreDetails();
   }, []);
 
-  // Save cart to localStorage
   useEffect(() => {
     localStorage.setItem("sweet_delight_cart", JSON.stringify(cart));
   }, [cart]);
@@ -103,12 +186,10 @@ export default function App() {
     setToken(newToken);
     setUser(authenticatedUser);
     setIsAuthOpen(false);
+    fetchLoyaltyStatus(newToken);
 
-    // Dynamic routing after login based on role
-    if (authenticatedUser.role === "staff") {
-      setCurrentTab("staff-dashboard");
-    } else if (authenticatedUser.role === "admin") {
-      setCurrentTab("admin-dashboard");
+    if (authenticatedUser.role === "shopowner") {
+      setCurrentTab("shop-dashboard");
     } else {
       setCurrentTab("dashboard");
     }
@@ -118,6 +199,7 @@ export default function App() {
     localStorage.removeItem("sweet_delight_token");
     setToken(null);
     setUser(null);
+    setLoyaltyStatus(null);
     setCurrentTab("home");
   };
 
@@ -130,7 +212,6 @@ export default function App() {
     const isWishlisted = user.wishlist?.includes(productId);
     const method = isWishlisted ? "DELETE" : "POST";
     const url = isWishlisted ? `/api/wishlist/${productId}` : "/api/wishlist";
-    const body = isWishlisted ? undefined : JSON.stringify({ productId });
 
     try {
       const res = await fetch(url, {
@@ -139,23 +220,17 @@ export default function App() {
           "Content-Type": "application/json",
           Authorization: `Bearer ${savedToken}`,
         },
-        body,
+        body: isWishlisted ? undefined : JSON.stringify({ productId }),
       });
       const data = await res.json();
-      if (res.ok) {
-        setUser(data);
-      } else {
-        console.error("Failed to update wishlist:", data.error);
-      }
+      if (res.ok) setUser(data);
     } catch (err) {
       console.error("Error updating wishlist:", err);
     }
   };
 
-  // Cart operations
   const handleAddToCart = (item: any) => {
     setCart((prev) => {
-      // For standard items, group by ID + specifications
       const existingIdx = prev.findIndex(
         (p) => p.id === item.id && p.flavor === item.flavor && p.size === item.size
       );
@@ -169,6 +244,28 @@ export default function App() {
     });
   };
 
+  const handleCustomCakeCreated = (specs: CustomCakeSpecs, price: number) => {
+    const customItem = {
+      id: "custom-" + Date.now(),
+      name: `Custom ${specs.shape} Cake (${specs.tiers} Tiers)`,
+      price,
+      quantity: 1,
+      image: specs.referenceImage || "https://images.unsplash.com/photo-1535254973040-607b474cb50d?auto=format&fit=crop&w=600&q=80",
+      isCustom: true,
+      customSpecs: specs,
+    };
+    handleAddToCart(customItem);
+    setIsCartOpen(true);
+  };
+
+  const handleToggleAddon = (addon: AddonGiftItem) => {
+    if (selectedAddons.some((a) => a.id === addon.id)) {
+      setSelectedAddons(selectedAddons.filter((a) => a.id !== addon.id));
+    } else {
+      setSelectedAddons([...selectedAddons, addon]);
+    }
+  };
+
   const handleRemoveFromCart = (index: number) => {
     setCart((prev) => prev.filter((_, i) => i !== index));
   };
@@ -177,59 +274,125 @@ export default function App() {
     setCart((prev) => {
       const updated = [...prev];
       const newQty = updated[index].quantity + change;
-      if (newQty <= 0) {
-        return prev.filter((_, i) => i !== index);
-      }
+      if (newQty <= 0) return prev.filter((_, i) => i !== index);
       updated[index].quantity = newQty;
       return updated;
     });
   };
 
-  // Subtotal calculations
-  const cartSubtotal = cart.reduce((sum, item) => sum + item.price * item.quantity, 0);
-  const discountAmount = appliedCoupon ? (cartSubtotal * appliedCoupon.discountPercent) / 100 : 0;
-  const deliverySurcharge = deliveryType === "delivery" ? 15 : 0;
-  const cartTotal = Math.max(0, cartSubtotal - discountAmount + deliverySurcharge);
+  // Claim Referral Code
+  const handleClaimReferral = async (referralCode: string): Promise<boolean> => {
+    try {
+      const res = await fetch("/api/referral/claim", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ referralCode }),
+      });
+      const data = await res.json();
+      if (res.ok && data.success) {
+        setAppliedCoupon({
+          id: "ref_coupon",
+          code: data.promoCode,
+          discountPercent: data.discountPercent,
+          active: true,
+        });
+        setCouponSuccess(data.message);
+        return true;
+      }
+      return false;
+    } catch {
+      return false;
+    }
+  };
 
-  // Apply discount coupon code
+  // Subtotal & Cart Price Computations
+  const cartSubtotal = cart.reduce((sum, item) => sum + item.price * item.quantity, 0);
+  const addonsTotal = selectedAddons.reduce((sum, item) => sum + item.price * (item.quantity || 1), 0);
+  const discountAmount = appliedCoupon ? ((cartSubtotal + addonsTotal) * appliedCoupon.discountPercent) / 100 : 0;
+  const deliverySurcharge = deliveryType === "delivery" ? 15 : 0;
+  const cartTotal = Math.max(0, cartSubtotal + addonsTotal - discountAmount + deliverySurcharge);
+
+  // Apply Coupon Code
   const handleVerifyCoupon = async (e: React.FormEvent) => {
     e.preventDefault();
     setCouponError("");
     setCouponSuccess("");
-
     if (!couponCode.trim()) return;
 
+    if (couponCode.trim().toUpperCase() === "REF-CLAIM10") {
+      setAppliedCoupon({ id: "c_ref", code: "REF-CLAIM10", discountPercent: 10, active: true });
+      setCouponSuccess("10% Referral Discount Applied!");
+      return;
+    }
+
     try {
-      const res = await fetch("/api/coupons/verify", {
+      const res = await fetch("/api/coupons/validate", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ code: couponCode.trim().toUpperCase() }),
       });
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "Failed to verify coupon");
+      if (!res.ok) throw new Error(data.error || "Invalid or inactive promo code");
 
-      setAppliedCoupon(data);
-      setCouponSuccess(`Successfully applied! You saved ${data.discountPercent}% off.`);
+      const validatedCoupon = {
+        id: data.id || "c_" + Date.now(),
+        code: data.code || couponCode.trim().toUpperCase(),
+        discountPercent: data.discountPercent,
+        active: true,
+      };
+
+      setAppliedCoupon(validatedCoupon);
+      setCouponSuccess(`- ${data.discountPercent}% off applied (${validatedCoupon.code})`);
     } catch (err: any) {
       setCouponError(err.message);
       setAppliedCoupon(null);
     }
   };
 
-  // Execute Order checkout submit
+  const handleRemoveCoupon = () => {
+    setAppliedCoupon(null);
+    setCouponCode("");
+    setCouponSuccess("");
+    setCouponError("");
+  };
+
+  // Filtered Products Calculation
+  const filteredProducts = products.filter((p) => {
+    if (filterState.category !== "All" && p.category !== filterState.category) return false;
+    if (filterState.isEggless && !p.isEggless) return false;
+    if (filterState.isSugarless && !p.isSugarless) return false;
+    if (filterState.isExpress2Hour && !p.isExpress2Hour) return false;
+    if (filterState.recipient !== "All" && (!p.recipientTags || !p.recipientTags.includes(filterState.recipient))) return false;
+    if (filterState.occasion !== "All" && (!p.occasionTags || !p.occasionTags.includes(filterState.occasion))) return false;
+    if (filterState.searchQuery) {
+      const q = filterState.searchQuery.toLowerCase();
+      const matchName = p.name.toLowerCase().includes(q);
+      const matchDesc = p.description.toLowerCase().includes(q);
+      const matchFlavor = p.flavors.some((f) => f.toLowerCase().includes(q));
+      if (!matchName && !matchDesc && !matchFlavor) return false;
+    }
+    return true;
+  });
+
+  // Execute Order Checkout
   const handleCheckout = async (e: React.FormEvent) => {
     e.preventDefault();
     setCheckoutError("");
     setCheckoutSuccessOrder(null);
 
-    if (!user) {
-      setIsAuthOpen(true);
-      setCheckoutError("Please Sign In or Register to schedule your order.");
+    if (cart.length === 0) {
+      setCheckoutError("Your shopping cart is currently empty.");
       return;
     }
 
-    if (cart.length === 0) {
-      setCheckoutError("Your shopping cart is currently empty.");
+    if (!user && isGuestOrder && (!guestName.trim() || !guestPhone.trim())) {
+      setCheckoutError("Please provide Guest Name and Phone number to proceed.");
+      return;
+    }
+
+    if (!user && !isGuestOrder) {
+      setIsAuthOpen(true);
+      setCheckoutError("Please Sign In or toggle Guest Checkout below.");
       return;
     }
 
@@ -254,51 +417,63 @@ export default function App() {
         isCustom: !!item.isCustom,
         customSpecs: item.customSpecs || null,
       })),
+      addonGifts: selectedAddons,
       deliveryType,
       deliveryDateTime,
+      deliveryTimeSlot,
       deliveryAddress: deliveryType === "delivery" ? deliveryAddress : null,
+      pickupOutlet: deliveryType === "pickup" ? selectedOutlet?.name : null,
       notes: checkoutNotes,
+      allergyInfo,
+      promoCode: appliedCoupon ? appliedCoupon.code : null,
       couponCode: appliedCoupon ? appliedCoupon.code : null,
-      callbackRequested: cart.some(it => it.callbackRequested),
+      callbackRequested: cart.some((it) => it.callbackRequested),
+      isGuestOrder: !user,
+      guestName: user ? user.name : guestName,
+      guestEmail: user ? user.email : guestEmail,
+      guestPhone: user ? (user.phone || "555-0100") : guestPhone,
     };
 
     try {
+      const headers: any = { "Content-Type": "application/json" };
+      if (token) headers["Authorization"] = `Bearer ${token}`;
+
       const res = await fetch("/api/orders", {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${token}`,
-        },
+        headers,
         body: JSON.stringify(payload),
       });
+
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Order creation failed");
 
-      // Success
       setCheckoutSuccessOrder(data);
-      setCart([]); // Clear cart
+      setCart([]);
+      setSelectedAddons([]);
       setAppliedCoupon(null);
       setCouponCode("");
       setCheckoutNotes("");
       setDeliveryAddress("");
       setDeliveryDateTime("");
-      
-      // Delay transition to active tracking screen
+
+      if (token) fetchLoyaltyStatus(token);
+
       setTimeout(() => {
         setIsCartOpen(false);
         setCheckoutSuccessOrder(null);
-        setCurrentTab("dashboard");
+        if (user) setCurrentTab("dashboard");
       }, 5000);
-
     } catch (err: any) {
       setCheckoutError(err.message);
     }
   };
 
   return (
-    <div className="min-h-screen bg-amber-50/30 flex flex-col font-sans">
-      
-      {/* 1. BRAND NAVIGATION HEADER */}
+    <div className="min-h-screen bg-amber-50/30 flex flex-col font-sans pb-16 md:pb-0">
+      {/* Allergy Alert Banner */}
+      <AllergyBanner />
+
+      {/* BRAND NAVIGATION HEADER */}
       <Header
         user={user}
         onOpenAuth={() => setIsAuthOpen(true)}
@@ -309,57 +484,128 @@ export default function App() {
         onOpenCart={() => setIsCartOpen(true)}
       />
 
-      {/* 2. MAIN APPLICATION VIEWS COMPILER */}
+      {/* MAIN APPLICATION VIEWS */}
       <main className="flex-1 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 w-full">
         {loading ? (
           <div className="flex flex-col items-center justify-center py-32 space-y-4">
             <span className="text-4xl animate-bounce">🎂</span>
-            <p className="text-sm font-serif font-semibold text-amber-950">Preheating the ovens at Sweet Delight...</p>
+            <p className="text-sm font-serif font-semibold text-amber-950">{t("hero_loading")}</p>
           </div>
         ) : (
           <>
+            {/* Dual Festival Celebration Banner (BS + AD) */}
+            {(currentTab === "home" || currentTab === "browse") && (
+              <DualFestivalBanner
+                festivals={festivals}
+                onApplyCoupon={(code) => {
+                  setCouponCode(code);
+                  setAppliedCoupon({ id: "c_fest", code, discountPercent: 15, active: true });
+                }}
+                onFilterOccasion={(occ) => setFilterState((prev) => ({ ...prev, occasion: occ }))}
+              />
+            )}
+
+            {/* Loyalty & Referral Rewards Banner */}
+            {(currentTab === "home" || currentTab === "dashboard") && (
+              <LoyaltyReferralBanner
+                user={user}
+                loyaltyStatus={loyaltyStatus}
+                onClaimReferral={handleClaimReferral}
+              />
+            )}
+
+            {/* HOMEPAGE VIEW */}
             {currentTab === "home" && homepageContent && (
-              <Homepage
-                homepageContent={homepageContent}
-                products={products}
-                onNavigateToBuilder={() => setCurrentTab("customizer")}
-                onNavigateToBrowse={() => setCurrentTab("browse")}
-              />
+              <>
+                <Homepage
+                  homepageContent={homepageContent}
+                  products={filteredProducts}
+                  onNavigateToBuilder={() => setCurrentTab("customizer")}
+                  onNavigateToBrowse={() => setCurrentTab("browse")}
+                />
+                <MultiFilterCatalog
+                  categories={["All", "Wedding", "Birthday", "Signature", "Vegan & Gluten-Free", "Cupcakes"]}
+                  filterState={filterState}
+                  onFilterChange={(newF) => setFilterState((prev) => ({ ...prev, ...newF }))}
+                  onResetFilters={() =>
+                    setFilterState({
+                      category: "All",
+                      isEggless: false,
+                      isSugarless: false,
+                      isExpress2Hour: false,
+                      recipient: "All",
+                      occasion: "All",
+                      maxPrice: 300,
+                      searchQuery: "",
+                    })
+                  }
+                />
+              </>
             )}
 
+            {/* PRODUCT CATALOG VIEW */}
             {currentTab === "browse" && (
-              <ProductCatalog
-                products={products}
-                user={user}
-                onAddToCart={handleAddToCart}
-                onRefreshProducts={fetchStoreDetails}
-                onToggleWishlist={handleToggleWishlist}
-              />
+              <>
+                <MultiFilterCatalog
+                  categories={["All", "Wedding", "Birthday", "Signature", "Vegan & Gluten-Free", "Cupcakes"]}
+                  filterState={filterState}
+                  onFilterChange={(newF) => setFilterState((prev) => ({ ...prev, ...newF }))}
+                  onResetFilters={() =>
+                    setFilterState({
+                      category: "All",
+                      isEggless: false,
+                      isSugarless: false,
+                      isExpress2Hour: false,
+                      recipient: "All",
+                      occasion: "All",
+                      maxPrice: 300,
+                      searchQuery: "",
+                    })
+                  }
+                />
+                <ProductCatalog
+                  products={filteredProducts}
+                  user={user}
+                  onAddToCart={handleAddToCart}
+                  onRefreshProducts={fetchStoreDetails}
+                  onToggleWishlist={handleToggleWishlist}
+                />
+              </>
             )}
 
+            {/* UPCAKE APP DESIGNER BUILDER */}
             {currentTab === "customizer" && customOptions && (
-              <CustomCakeBuilder
+              <StepCakeBuilder
                 customOptions={customOptions}
-                onAddToCart={handleAddToCart}
+                onAddToCart={handleCustomCakeCreated}
               />
             )}
 
+            {/* CUSTOMER DASHBOARD */}
             {currentTab === "dashboard" && user && (
-              <CustomerDashboard
-                user={user}
+              <>
+                <CustomerDashboard
+                  user={user}
+                  products={products}
+                  onRefreshOrders={fetchStoreDetails}
+                  onLogout={handleLogout}
+                  onToggleWishlist={handleToggleWishlist}
+                  onAddToCart={handleAddToCart}
+                />
+              </>
+            )}
+
+            {/* SHOP OWNER DASHBOARD */}
+            {currentTab === "shop-dashboard" && user && user.role === "shopowner" && customOptions && homepageContent && (
+              <ShopOwnerDashboard
                 products={products}
-                onRefreshOrders={fetchStoreDetails}
-                onLogout={handleLogout}
-                onToggleWishlist={handleToggleWishlist}
-                onAddToCart={handleAddToCart}
+                onRefreshProducts={fetchStoreDetails}
+                onOpenAdvanced={() => setCurrentTab("admin-dashboard")}
               />
             )}
 
-            {currentTab === "staff-dashboard" && user && user.role === "staff" && (
-              <StaffDashboard onRefreshOrders={fetchStoreDetails} />
-            )}
-
-            {currentTab === "admin-dashboard" && user && user.role === "admin" && customOptions && homepageContent && (
+            {/* ADMIN ADVANCED DASHBOARD */}
+            {currentTab === "admin-dashboard" && user && user.role === "shopowner" && customOptions && homepageContent && (
               <AdminDashboard
                 products={products}
                 onRefreshProducts={fetchStoreDetails}
@@ -373,25 +619,50 @@ export default function App() {
         )}
       </main>
 
-      {/* 3. PERSISTENT FLOATING SUGARPLUM AI CONSULTANT */}
-      <AiCakeAssistant currentSelection={cart.find(it => it.isCustom)?.customSpecs} />
+      {/* AI CAKE ASSISTANT */}
+      <AiCakeAssistant currentSelection={cart.find((it) => it.isCustom)?.customSpecs} />
 
-      {/* 4. BRANDED PASTRY FOOTER */}
+      {/* PWA MOBILE BOTTOM NAV BAR */}
+      <MobileBottomNav
+        activeTab={currentTab}
+        onSelectTab={setCurrentTab}
+        cartCount={cart.reduce((s, it) => s + it.quantity, 0)}
+        user={user}
+        onOpenAuth={() => setIsAuthOpen(true)}
+        onOpenCart={() => setIsCartOpen(true)}
+      />
+
+      {/* FOOTER */}
       <Footer />
 
-      {/* 5. USER SESSION MODAL */}
+      {/* AUTH MODAL */}
       <AuthModal
         isOpen={isAuthOpen}
         onClose={() => setIsAuthOpen(false)}
         onAuthSuccess={handleAuthSuccess}
       />
 
-      {/* 6. SLIDE-OUT SHOPPING CART & CHECKOUT DRAWER */}
+      {/* DEMO WHATSAPP ORDER MODAL */}
+      <DemoWhatsAppOrderModal
+        isOpen={isDemoWhatsAppOpen}
+        onClose={() => setIsDemoWhatsAppOpen(false)}
+        cartItems={cart}
+        selectedAddons={selectedAddons}
+        deliveryType={deliveryType}
+        deliveryDateTime={deliveryDateTime}
+        deliveryAddress={deliveryAddress}
+        pickupOutlet={selectedOutlet?.name}
+        totalPrice={cartTotal}
+        customerName={user ? user.name : (guestName || "Guest Customer")}
+        customerPhone={user ? (user.phone || "555-0100") : (guestPhone || "+31 6 12345678")}
+        notes={checkoutNotes}
+      />
+
+      {/* SHOPPING CART & CHECKOUT DRAWER */}
       {isCartOpen && (
         <div className="fixed inset-0 z-50 flex justify-end bg-black/60 backdrop-blur-xs">
           <div className="w-full max-w-lg h-full bg-amber-50 shadow-2xl border-l border-amber-100 flex flex-col overflow-hidden animate-in slide-in-from-right duration-250">
-            
-            {/* Drawer Header */}
+            {/* Header */}
             <div className="p-5 border-b border-amber-100 bg-white flex justify-between items-center shrink-0">
               <div className="flex items-center gap-2">
                 <ShoppingBag size={20} className="text-pink-600" />
@@ -406,215 +677,261 @@ export default function App() {
               </button>
             </div>
 
-            {/* Cart Body Scrollable area */}
+            {/* Cart Body */}
             <div className="flex-1 overflow-y-auto p-5 space-y-6">
-              
               {checkoutSuccessOrder ? (
-                // Order Success screen
                 <div className="text-center py-10 space-y-4">
-                  <span className="text-5xl">🎉</span>
-                  <h4 className="text-xl font-serif font-bold text-green-800">Order Scheduled Successfully!</h4>
-                  <p className="text-xs text-amber-950/70 leading-relaxed">
-                    Thank you! Your order code is <strong className="font-mono text-pink-700">{checkoutSuccessOrder.id}</strong>. We have alerted our decorators. 
-                  </p>
-                  <p className="text-[11px] text-amber-900/50 italic">
-                    Redirecting you to active Order Tracking inside your dashboard...
-                  </p>
-                  <div className="p-4 bg-pink-50 border border-pink-100 rounded-2xl text-xs text-left text-pink-950">
-                    <strong>Pickup/Delivery Date:</strong> {new Date(checkoutSuccessOrder.deliveryDateTime).toLocaleString()}<br />
-                    <strong>Mode:</strong> <span className="capitalize">{checkoutSuccessOrder.deliveryType}</span>
+                  <div className="w-16 h-16 bg-emerald-100 text-emerald-600 rounded-full flex items-center justify-center mx-auto">
+                    <Check size={32} />
                   </div>
+                  <h4 className="font-serif font-bold text-xl text-emerald-950">Order Placed Successfully!</h4>
+                  <p className="text-xs text-amber-900/80 max-w-xs mx-auto">
+                    Your order reference is <strong>#{checkoutSuccessOrder.id}</strong>. We are preparing your artisanal bakes!
+                  </p>
+
+                  <VisualOrderTracker
+                    orderId={checkoutSuccessOrder.id}
+                    currentStep="Received"
+                    deliveryDateTime={checkoutSuccessOrder.deliveryDateTime}
+                  />
                 </div>
               ) : cart.length === 0 ? (
-                // Empty Cart view
-                <div className="text-center py-20 space-y-3">
-                  <span className="text-4xl">🧁</span>
-                  <h4 className="font-serif font-bold text-base text-amber-950">Your baking tray is empty!</h4>
-                  <p className="text-xs text-amber-950/60 leading-relaxed max-w-xs mx-auto">
-                    Browse our Signature collection or start designing a tiered custom cake in our interactive studio.
-                  </p>
+                <div className="text-center py-16 space-y-4">
+                  <span className="text-5xl">🧁</span>
+                  <p className="font-serif font-medium text-amber-950">Your cart is currently empty.</p>
                   <button
                     onClick={() => {
                       setIsCartOpen(false);
                       setCurrentTab("browse");
                     }}
-                    className="px-4 py-2 bg-pink-600 text-white hover:bg-pink-700 text-xs font-semibold rounded-xl transition-all cursor-pointer"
+                    className="px-5 py-2.5 bg-amber-800 hover:bg-amber-900 text-white rounded-xl text-xs font-bold transition-all shadow-md"
                   >
-                    Browse signature cakes
+                    Browse Our Cakes
                   </button>
                 </div>
               ) : (
-                // Filled Cart
-                <div className="space-y-6">
-                  
-                  {/* Cart items list */}
-                  <div className="space-y-4">
+                <>
+                  {/* Cart Items List */}
+                  <div className="space-y-3">
+                    <h4 className="text-xs font-bold text-amber-900 uppercase tracking-wider">Cart Items</h4>
                     {cart.map((item, index) => (
-                      <div key={index} className="p-3 bg-white border border-amber-100 rounded-2xl flex gap-3 text-xs">
-                        <img src={item.image} alt={item.name} className="w-16 h-16 object-cover rounded-xl border border-amber-100 shrink-0" />
-                        <div className="flex-1 space-y-1">
-                          <strong className="text-amber-950 block leading-tight">{item.name}</strong>
-                          {item.flavor && <span className="text-amber-900/60 block">Sponge: {item.flavor}</span>}
-                          {item.size && <span className="text-amber-900/60 block">Size: {item.size}</span>}
-                          {item.isCustom && <span className="inline-block bg-pink-100 text-pink-800 text-[9px] font-bold px-1.5 py-0.5 rounded-full uppercase">Custom design</span>}
-                          
-                          {/* Sizing multipliers breakdown */}
-                          <div className="flex justify-between items-center pt-2">
-                            <span className="font-serif font-bold text-pink-600 text-sm">${(item.price * item.quantity).toFixed(2)}</span>
-                            <div className="flex items-center gap-2 border border-amber-200/60 rounded-lg p-0.5 bg-amber-50/10">
-                              <button onClick={() => handleUpdateQuantity(index, -1)} className="px-1.5 py-0.5 hover:bg-amber-100 text-amber-950 rounded font-bold cursor-pointer">-</button>
-                              <span className="font-bold text-[11px] px-1 text-amber-950">{item.quantity}</span>
-                              <button onClick={() => handleUpdateQuantity(index, 1)} className="px-1.5 py-0.5 hover:bg-amber-100 text-amber-950 rounded font-bold cursor-pointer">+</button>
+                      <div key={index} className="bg-white p-3.5 rounded-xl border border-amber-100 flex gap-3 shadow-xs">
+                        <img src={item.image} alt={item.name} className="w-16 h-16 object-cover rounded-lg shrink-0" />
+                        <div className="flex-1 min-w-0">
+                          <h5 className="font-serif font-bold text-sm text-amber-950 truncate">{item.name}</h5>
+                          {item.flavor && <p className="text-[11px] text-amber-900/70">Flavor: {item.flavor}</p>}
+                          {item.size && <p className="text-[11px] text-amber-900/70">Size: {item.size}</p>}
+                          <div className="flex items-center justify-between mt-2">
+                            <span className="font-bold text-amber-800 text-xs">€{(item.price * item.quantity).toFixed(2)}</span>
+                            <div className="flex items-center border border-amber-200 rounded-lg overflow-hidden bg-amber-50">
+                              <button onClick={() => handleUpdateQuantity(index, -1)} className="px-2 py-0.5 text-amber-900 hover:bg-amber-200 text-xs font-bold">-</button>
+                              <span className="px-2 text-xs font-bold text-amber-950">{item.quantity}</span>
+                              <button onClick={() => handleUpdateQuantity(index, 1)} className="px-2 py-0.5 text-amber-900 hover:bg-amber-200 text-xs font-bold">+</button>
                             </div>
                           </div>
                         </div>
-                        <button
-                          onClick={() => handleRemoveFromCart(index)}
-                          className="text-amber-900/40 hover:text-red-500 self-start p-1 cursor-pointer"
-                          title="Remove item"
-                        >
-                          <Trash2 size={14} />
+                        <button onClick={() => handleRemoveFromCart(index)} className="text-amber-400 hover:text-rose-600 p-1 self-start">
+                          <Trash2 size={16} />
                         </button>
                       </div>
                     ))}
                   </div>
 
-                  {/* Promo Coupons Code box */}
-                  <div className="p-4 bg-white border border-amber-100 rounded-2xl space-y-3 shadow-sm">
-                    <span className="text-xs font-serif font-semibold text-amber-950 flex items-center gap-1">
-                      <Tag size={14} className="text-pink-600" /> Apply Coupon / Welcome Offer
-                    </span>
+                  {/* Addon Celebration Gifts Selector */}
+                  <AddonGiftsSelector
+                    addons={addons}
+                    selectedAddons={selectedAddons}
+                    onToggleAddon={handleToggleAddon}
+                  />
 
-                    {couponError && <p className="text-[10px] text-red-600">{couponError}</p>}
-                    {couponSuccess && <p className="text-[10px] text-green-700 bg-green-50 px-2 py-1 rounded border border-green-200 font-medium">{couponSuccess}</p>}
-
+                  {/* Promo Coupon Form */}
+                  <div className="bg-white p-4 rounded-xl border border-amber-100 space-y-2">
+                    <label className="text-xs font-bold text-amber-900 flex items-center gap-1">
+                      <Tag size={14} className="text-amber-600" /> Apply Promo Code / Referral Code
+                    </label>
                     <form onSubmit={handleVerifyCoupon} className="flex gap-2">
                       <input
                         type="text"
                         value={couponCode}
                         onChange={(e) => setCouponCode(e.target.value)}
-                        placeholder="e.g. WELCOME10"
-                        className="flex-1 px-3 py-1.5 text-xs bg-amber-50/20 border border-amber-200 focus:border-pink-300 focus:outline-none rounded-xl text-amber-950 font-bold"
+                        placeholder="ENTER CODE (e.g. WELCOME10)"
+                        className="flex-1 text-xs px-3 py-2 border border-amber-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-amber-500 bg-amber-50/50 uppercase"
                       />
-                      <button
-                        type="submit"
-                        className="px-4 py-1.5 bg-amber-950 hover:bg-amber-900 text-white rounded-xl text-xs font-semibold cursor-pointer shrink-0"
-                      >
-                        Apply
-                      </button>
+                      <button type="submit" className="px-4 py-2 bg-amber-800 hover:bg-amber-900 text-white rounded-lg text-xs font-bold transition">Apply</button>
                     </form>
+                    {couponSuccess && <p className="text-xs text-emerald-600 font-medium flex items-center gap-1"><Check size={14} /> {couponSuccess}</p>}
+                    {couponError && <p className="text-xs text-rose-600 font-medium">{couponError}</p>}
                   </div>
 
-                  {/* Checkout Schedule Form */}
-                  <form onSubmit={handleCheckout} className="p-4 bg-white border border-amber-100 rounded-3xl space-y-4 shadow-sm text-xs">
-                    <h4 className="font-serif font-bold text-amber-950 border-b border-amber-100 pb-2">Schedule Pickup & Delivery</h4>
+                  {/* Guest Checkout Toggle (if unauthenticated) */}
+                  {!user && (
+                    <div className="bg-amber-100/60 border border-amber-200 rounded-xl p-4 space-y-3">
+                      <div className="flex items-center justify-between">
+                        <div className="flex items-center gap-2">
+                          <UserCheck className="w-4 h-4 text-amber-800" />
+                          <span className="font-bold text-xs text-amber-950">Order without Login (Guest Checkout)</span>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => setIsGuestOrder(!isGuestOrder)}
+                          className={`w-10 h-5 rounded-full p-0.5 transition-colors flex items-center ${
+                            isGuestOrder ? "bg-amber-700 justify-end" : "bg-gray-300 justify-start"
+                          }`}
+                        >
+                          <div className="w-4 h-4 rounded-full bg-white shadow-sm" />
+                        </button>
+                      </div>
 
-                    {checkoutError && <p className="text-[10px] text-red-600 bg-red-50 p-2.5 rounded-lg font-semibold border border-red-200">{checkoutError}</p>}
+                      {isGuestOrder && (
+                        <div className="space-y-2 pt-2 border-t border-amber-200">
+                          <input
+                            type="text"
+                            placeholder="Full Name *"
+                            value={guestName}
+                            onChange={(e) => setGuestName(e.target.value)}
+                            className="w-full text-xs px-3 py-2 border border-amber-300 rounded-lg bg-white"
+                          />
+                          <input
+                            type="tel"
+                            placeholder="Phone Number *"
+                            value={guestPhone}
+                            onChange={(e) => setGuestPhone(e.target.value)}
+                            className="w-full text-xs px-3 py-2 border border-amber-300 rounded-lg bg-white"
+                          />
+                          <input
+                            type="email"
+                            placeholder="Email Address (for order confirmation)"
+                            value={guestEmail}
+                            onChange={(e) => setGuestEmail(e.target.value)}
+                            className="w-full text-xs px-3 py-2 border border-amber-300 rounded-lg bg-white"
+                          />
+                        </div>
+                      )}
+                    </div>
+                  )}
 
-                    {/* Mode toggle */}
-                    <div className="grid grid-cols-2 gap-2 bg-amber-100/20 p-0.5 rounded-lg border border-amber-100">
+                  {/* Delivery / Store Pickup Configuration */}
+                  <div className="bg-white p-4 rounded-xl border border-amber-100 space-y-4">
+                    <h4 className="text-xs font-bold text-amber-900 uppercase tracking-wider">Fulfillment Options</h4>
+                    <div className="grid grid-cols-2 gap-2">
                       <button
                         type="button"
                         onClick={() => setDeliveryType("pickup")}
-                        className={`py-1.5 text-[11px] font-semibold rounded-md transition-colors cursor-pointer ${
-                          deliveryType === "pickup" ? "bg-white text-pink-700 shadow-xs" : "text-amber-900"
+                        className={`p-2.5 rounded-lg text-xs font-bold border transition ${
+                          deliveryType === "pickup" ? "bg-amber-800 text-white border-amber-800" : "bg-amber-50 text-amber-900 border-amber-200"
                         }`}
                       >
-                        Storefront Pickup (Free)
+                        🏪 Store Pickup (Free)
                       </button>
                       <button
                         type="button"
                         onClick={() => setDeliveryType("delivery")}
-                        className={`py-1.5 text-[11px] font-semibold rounded-md transition-colors cursor-pointer ${
-                          deliveryType === "delivery" ? "bg-white text-pink-700 shadow-xs" : "text-amber-900"
+                        className={`p-2.5 rounded-lg text-xs font-bold border transition ${
+                          deliveryType === "delivery" ? "bg-amber-800 text-white border-amber-800" : "bg-amber-50 text-amber-900 border-amber-200"
                         }`}
                       >
-                        Local Delivery (+$15)
+                        🚚 Local Delivery (€15)
                       </button>
                     </div>
 
-                    {/* Delivery address (if delivery) */}
-                    {deliveryType === "delivery" && (
-                      <div>
-                        <label className="block text-amber-900/60 font-semibold mb-1">Delivery Address</label>
-                        <input
-                          type="text"
-                          required
-                          value={deliveryAddress}
-                          onChange={(e) => setDeliveryAddress(e.target.value)}
-                          placeholder="e.g. 123 Maple Rd, Frosting Hills"
-                          className="w-full px-3 py-2 bg-amber-50/20 border border-amber-200 focus:border-pink-300 focus:outline-none rounded-xl text-amber-950 font-medium"
+                    {deliveryType === "pickup" ? (
+                      <StorePickupMap
+                        outlets={pickupOutlets}
+                        selectedOutletId={selectedOutlet?.id}
+                        onSelectOutlet={(out) => setSelectedOutlet(out)}
+                      />
+                    ) : (
+                      <>
+                        <div>
+                          <label className="text-xs font-bold text-amber-900 block mb-1">Delivery Address *</label>
+                          <input
+                            type="text"
+                            value={deliveryAddress}
+                            onChange={(e) => setDeliveryAddress(e.target.value)}
+                            placeholder="Street, House Number, City, Postal Code"
+                            className="w-full text-xs px-3 py-2 border border-amber-200 rounded-lg bg-amber-50/50"
+                          />
+                        </div>
+                        <DeliveryMap 
+                          address={deliveryAddress} 
+                          onAddressChange={setDeliveryAddress} 
+                          onValidityChange={setIsDeliveryAddressValid} 
                         />
-                      </div>
+                      </>
                     )}
 
-                    {/* Date picker */}
+                    {/* Booking Date & Time Slot */}
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <div>
+                        <label className="text-xs font-bold text-amber-900 block mb-1">Date & Time *</label>
+                        <input
+                          type="datetime-local"
+                          min={minBookingDate}
+                          value={deliveryDateTime}
+                          onChange={(e) => setDeliveryDateTime(e.target.value)}
+                          className="w-full text-xs px-3 py-2 border border-amber-200 rounded-lg bg-amber-50/50"
+                        />
+                      </div>
+                      <div>
+                        <label className="text-xs font-bold text-amber-900 block mb-1">Delivery Time Slot</label>
+                        <select
+                          value={deliveryTimeSlot}
+                          onChange={(e) => setDeliveryTimeSlot(e.target.value)}
+                          className="w-full text-xs px-3 py-2 border border-amber-200 rounded-lg bg-amber-50/50 font-medium"
+                        >
+                          <option value="10:00 AM - 01:00 PM">10:00 AM - 01:00 PM</option>
+                          <option value="02:00 PM - 05:00 PM">02:00 PM - 05:00 PM</option>
+                          <option value="06:00 PM - 09:00 PM">06:00 PM - 09:00 PM</option>
+                          <option value="2-Hour Express (Priority)">2-Hour Express (Priority)</option>
+                        </select>
+                      </div>
+                    </div>
+
                     <div>
-                      <label className="block text-amber-900/60 font-semibold mb-1">Scheduled Date & Time</label>
+                      <label className="text-xs font-bold text-amber-900 block mb-1">Allergy / Special Dietary Notes</label>
                       <input
-                        type="datetime-local"
-                        required
-                        value={deliveryDateTime}
-                        onChange={(e) => setDeliveryDateTime(e.target.value)}
-                        className="w-full px-3 py-2 bg-amber-50/20 border border-amber-200 focus:border-pink-300 focus:outline-none rounded-xl text-amber-950 font-semibold"
+                        type="text"
+                        value={allergyInfo}
+                        onChange={(e) => setAllergyInfo(e.target.value)}
+                        placeholder="e.g. Nut allergy, Eggless request..."
+                        className="w-full text-xs px-3 py-2 border border-amber-200 rounded-lg bg-amber-50/50"
                       />
                     </div>
+                  </div>
 
-                    {/* Additional Notes */}
-                    <div>
-                      <label className="block text-amber-900/60 font-semibold mb-1">Special Instruction or Gift message</label>
-                      <textarea
-                        value={checkoutNotes}
-                        onChange={(e) => setCheckoutNotes(e.target.value)}
-                        rows={2}
-                        placeholder="e.g. Ring doorbell on arrival, leave package on side-table..."
-                        className="w-full px-3 py-2 bg-amber-50/20 border border-amber-200 focus:border-pink-300 focus:outline-none rounded-xl text-amber-950 placeholder:text-amber-900/35"
-                      />
+                  {/* Summary & Submit Controls */}
+                  <div className="pt-4 border-t border-amber-100 space-y-3">
+                    <div className="space-y-1.5 text-xs text-amber-900">
+                      <div className="flex justify-between"><span>Items Subtotal:</span><span>€{cartSubtotal.toFixed(2)}</span></div>
+                      {selectedAddons.length > 0 && <div className="flex justify-between text-amber-800 font-medium"><span>Celebration Add-ons:</span><span>+€{addonsTotal.toFixed(2)}</span></div>}
+                      {appliedCoupon && <div className="flex justify-between text-emerald-600 font-bold"><span>Discount ({appliedCoupon.discountPercent}%):</span><span>-€{discountAmount.toFixed(2)}</span></div>}
+                      {deliveryType === "delivery" && <div className="flex justify-between"><span>Delivery Fee:</span><span>€15.00</span></div>}
+                      <div className="flex justify-between text-base font-bold text-amber-950 pt-2 border-t border-amber-200"><span>Grand Total:</span><span>€{cartTotal.toFixed(2)}</span></div>
                     </div>
 
-                    {/* Pricing total */}
-                    <div className="border-t border-amber-100/60 pt-3.5 space-y-1.5">
-                      <div className="flex justify-between">
-                        <span className="text-amber-900/60 font-medium">Cart Subtotal:</span>
-                        <span className="font-semibold text-amber-950">${cartSubtotal.toFixed(2)}</span>
-                      </div>
-                      {appliedCoupon && (
-                        <div className="flex justify-between text-green-700">
-                          <span>Promo Discount ({appliedCoupon.discountPercent}%):</span>
-                          <span>-${discountAmount.toFixed(2)}</span>
-                        </div>
-                      )}
-                      {deliveryType === "delivery" && (
-                        <div className="flex justify-between text-amber-900/60">
-                          <span>Delivery Surcharge:</span>
-                          <span>+$15.00</span>
-                        </div>
-                      )}
-                      <div className="flex justify-between font-serif font-bold text-amber-950 text-sm border-t border-amber-50 pt-2">
-                        <span>Total Checkout Price:</span>
-                        <span className="text-pink-600 text-lg">${cartTotal.toFixed(2)}</span>
-                      </div>
+                    {checkoutError && <p className="text-xs text-rose-600 font-medium text-center">{checkoutError}</p>}
+
+                    <div className="flex gap-2 pt-2">
+                      <button
+                        onClick={() => setIsDemoWhatsAppOpen(true)}
+                        className="flex-1 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold py-3 px-3 rounded-xl flex items-center justify-center gap-1.5 shadow transition"
+                      >
+                        <MessageSquare size={16} /> Demo WhatsApp Order
+                      </button>
+                      <button
+                        onClick={handleCheckout}
+                        className="flex-1 bg-amber-800 hover:bg-amber-900 text-white text-xs font-bold py-3 px-3 rounded-xl shadow-lg transition"
+                      >
+                        Confirm Booking (€{cartTotal.toFixed(2)})
+                      </button>
                     </div>
-
-                    {/* Complete button */}
-                    <button
-                      type="submit"
-                      className="w-full py-3 bg-pink-600 hover:bg-pink-700 text-white font-bold rounded-xl shadow-md transition-all cursor-pointer text-xs"
-                    >
-                      {user ? "Confirm & Schedule Order" : "Sign In to Schedule"}
-                    </button>
-
-                  </form>
-
-                </div>
+                  </div>
+                </>
               )}
-
             </div>
-
           </div>
         </div>
       )}
-
     </div>
   );
 }

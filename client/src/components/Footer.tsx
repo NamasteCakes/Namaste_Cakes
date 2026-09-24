@@ -1,9 +1,19 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { Mail, Phone, MapPin, Clock, Heart, ArrowRight } from "lucide-react";
+import { useLanguage } from "../context/LanguageContext";
 
 export default function Footer() {
+  const { t } = useLanguage();
   const [email, setEmail] = useState("");
   const [subscribed, setSubscribed] = useState(false);
+  const [zones, setZones] = useState<{name:string}[]>([]);
+
+  useEffect(() => {
+    fetch("/api/delivery-zones")
+      .then(r => r.json())
+      .then(d => setZones(d.zones || []))
+      .catch(() => setZones([{name:"Amsterdam"},{name:"Utrecht"},{name:"Rotterdam"}]));
+  }, []);
 
   const handleSubscribe = (e: React.FormEvent) => {
     e.preventDefault();
@@ -20,9 +30,9 @@ export default function Footer() {
       <div className="border-b border-amber-900/60 py-12">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 grid grid-cols-1 lg:grid-cols-2 gap-8 items-center">
           <div>
-            <h3 className="text-xl sm:text-2xl font-serif font-semibold text-pink-300">Join the Sweet Delight Club</h3>
+            <h3 className="text-xl sm:text-2xl font-serif font-semibold text-pink-300">Join the Namaste Cake Family</h3>
             <p className="text-sm text-amber-200/80 mt-2">
-              Subscribe to receive updates on our seasonal collections, holiday menus, exclusive promotions, and baking tips!
+              Subscribe to receive updates on our seasonal collections, exclusive promotions, allergy-safe menus, and baking tips!
             </p>
           </div>
           <div>

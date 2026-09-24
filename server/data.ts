@@ -1,32 +1,32 @@
-import { Product, CustomCakeOptions, HomepageContent, Coupon, InventoryItem } from "./types";
+import { Product, CustomCakeOptions, HomepageContent, Coupon, InventoryItem, FestivalEvent, AddonGiftItem } from "./types";
 
 export const DEFAULT_HOMEPAGE: HomepageContent = {
   heroTitle: "Artisanal Cakes Crafted with Love",
   heroSubtitle: "Indulge in our exquisite hand-baked custom cakes, cupcakes, and seasonal pastries designed for life's most beautiful celebrations.",
   heroTagline: "Sweetening your milestones, one slice at a time.",
   heroImage: "https://images.unsplash.com/photo-1535141192574-5d4897c13636?auto=format&fit=crop&w=1200&q=80",
-  aboutText: "Welcome to Sweet Delight Bakery, where culinary passion meets artistic expression. Founded in 2018, we specialize in high-quality, handcrafted custom cakes made from the finest organic ingredients. From breathtaking wedding cakes to playful birthday treats and allergy-friendly bakes, our master decorators bring your dream creations to life.",
+  aboutText: "Welcome to Namaste Cake Bakery, where culinary passion meets artistic expression. We specialize in high-quality, handcrafted custom cakes made from the finest organic ingredients. From breathtaking wedding cakes to playful birthday treats and allergy-friendly bakes, our master decorators bring your dream creations to life.",
   testimonials: [
     {
       id: "t1",
       author: "Eleanor Vance",
       role: "Bride",
       rating: 5,
-      text: "The custom wedding cake was a absolute masterpiece! Not only was it visually stunning, but the combination of lemon curd and vanilla bean sponge was incredibly moist. Our guests are still talking about it!"
+      text: "The custom wedding cake was an absolute masterpiece! Not only was it visually stunning, but the combination of lemon curd and vanilla bean sponge was incredibly moist. Our guests are still talking about it!"
     },
     {
       id: "t2",
       author: "Marcus Brody",
       role: "Parent",
       rating: 5,
-      text: "Ordered a custom space-themed birthday cake for my son. The attention to detail on the solar system was outstanding, and the customer service from the staff was so helpful. Highly recommend Sweet Delight!"
+      text: "Ordered a custom space-themed birthday cake for my son. The attention to detail on the solar system was outstanding, and the customer service was so helpful. Highly recommend Namaste Cake!"
     },
     {
       id: "t3",
       author: "Sarah Jenkins",
       role: "Local Event Planner",
       rating: 5,
-      text: "As an event coordinator, I have worked with many bakeries, but none match Sweet Delight's professionalism, reliability, and sheer deliciousness. Their eggless and vegan options are also crowd favorites!"
+      text: "As an event coordinator, I have worked with many bakeries, but none match Namaste Cake's professionalism, reliability, and sheer deliciousness. Their eggless and sugarless options are crowd favorites!"
     }
   ],
   gallery: [
@@ -83,7 +83,12 @@ export const DEFAULT_PRODUCTS: Product[] = [
         createdAt: "2026-07-05T15:30:00Z",
         approved: true
       }
-    ]
+    ],
+    isEggless: false,
+    isSugarless: false,
+    isExpress2Hour: true,
+    recipientTags: ["For Him", "For Her", "For Kids"],
+    occasionTags: ["Birthday", "Father's Day", "Dashain"]
   },
   {
     id: "p2",
@@ -102,20 +107,25 @@ export const DEFAULT_PRODUCTS: Product[] = [
         id: "r3",
         customerName: "Olivia Smith",
         rating: 5,
-        text: "Beyond beautiful and tasted like heaven. Thank you Sweet Delight for making our wedding day perfect!",
+        text: "Beyond beautiful and tasted like heaven. Thank you Namaste Cake for making our wedding day perfect!",
         createdAt: "2026-06-25T18:15:00Z",
         approved: true
       }
-    ]
+    ],
+    isEggless: true,
+    isSugarless: false,
+    isExpress2Hour: false,
+    recipientTags: ["For Her", "For Parents"],
+    occasionTags: ["Wedding", "Anniversary", "Mother's Day"]
   },
   {
     id: "p3",
-    name: "Vegan Strawberry Shortcake Delight",
-    description: "An incredibly fluffy and delicious 100% plant-based sponge cake, layered with organic freshly sliced California strawberries and whipped coconut vanilla cream. Egg-free, dairy-free, yet utterly rich in taste.",
+    name: "Vegan & Eggless Strawberry Delight",
+    description: "An incredibly fluffy 100% plant-based and eggless sponge cake, layered with organic freshly sliced strawberries and whipped coconut vanilla cream. Egg-free, dairy-free, utterly divine.",
     price: 48.0,
     image: "https://images.unsplash.com/photo-1565958011703-44f9829ba187?auto=format&fit=crop&w=800&q=80",
     category: "Vegan & Gluten-Free",
-    flavors: ["Vegan Vanilla Sponge", "Whipped Coconut Vanilla Cream"],
+    flavors: ["Vegan Eggless Vanilla Sponge", "Whipped Coconut Cream"],
     sizes: ["6 inch (serves 8-10)", "8 inch (serves 12-16)"],
     allergens: ["Wheat/Gluten (Soy-free, Nut-free)"],
     available: true,
@@ -125,20 +135,25 @@ export const DEFAULT_PRODUCTS: Product[] = [
         id: "r4",
         customerName: "Aris Thorne",
         rating: 5,
-        text: "As someone with a severe dairy allergy, finding a cake this delicious is rare. It was loved by vegans and non-vegans alike!",
+        text: "As someone with egg & dairy allergies, finding a cake this delicious is rare!",
         createdAt: "2026-07-02T10:45:00Z",
         approved: true
       }
-    ]
+    ],
+    isEggless: true,
+    isSugarless: false,
+    isExpress2Hour: true,
+    recipientTags: ["For Her", "For Kids"],
+    occasionTags: ["Teej", "Birthday", "Mother's Day"]
   },
   {
     id: "p4",
-    name: "Zesty Lemon Blueberry Sunshine Cake",
-    description: "Light lemon-infused buttermilk cake speckled with sweet mountain blueberries, layered with smooth lemon curd and finished with a whipped lavender cream cheese frosting.",
-    price: 42.0,
+    name: "Sugar-Free Zesty Lemon Sunshine",
+    description: "Light stevia-sweetened lemon buttermilk cake speckled with sweet mountain blueberries, layered with sugarless lemon curd and whipped lavender cream.",
+    price: 44.0,
     image: "https://images.unsplash.com/photo-1616541823729-00fe0aacd32c?auto=format&fit=crop&w=800&q=80",
     category: "Signature",
-    flavors: ["Zesty Lemon Buttermilk Sponge", "Blueberry Lavender Frosting"],
+    flavors: ["Sugarless Lemon Sponge", "Blueberry Lavender Cream"],
     sizes: ["6 inch (serves 8-10)", "8 inch (serves 12-16)"],
     allergens: ["Wheat/Gluten", "Dairy", "Eggs"],
     available: true,
@@ -148,16 +163,21 @@ export const DEFAULT_PRODUCTS: Product[] = [
         id: "r5",
         customerName: "Sam Rutherford",
         rating: 4.5,
-        text: "Super refreshing lemon flavor, beautifully balanced with the sweet blueberry curd. Perfect summer dessert.",
+        text: "Super refreshing lemon flavor with zero added sugar!",
         createdAt: "2026-07-08T14:20:00Z",
         approved: true
       }
-    ]
+    ],
+    isEggless: true,
+    isSugarless: true,
+    isExpress2Hour: true,
+    recipientTags: ["For Parents", "For Him"],
+    occasionTags: ["Father's Day", "Kuse Aunsi", "Birthday"]
   },
   {
     id: "p5",
     name: "Red Velvet Romance Drip",
-    description: "Classic crimson velvet sponge with a touch of cocoa, filled and coated with our signature whipped cream cheese frosting, topped with handcrafted red velvet truffles and white chocolate glaze.",
+    description: "Classic crimson velvet sponge with a touch of cocoa, filled and coated with our signature whipped cream cheese frosting, topped with handcrafted red velvet truffles.",
     price: 46.0,
     image: "https://images.unsplash.com/photo-1606890737304-57a1ca8a5b62?auto=format&fit=crop&w=800&q=80",
     category: "Birthday",
@@ -166,12 +186,17 @@ export const DEFAULT_PRODUCTS: Product[] = [
     allergens: ["Wheat/Gluten", "Dairy", "Eggs"],
     available: true,
     rating: 4.9,
-    reviews: []
+    reviews: [],
+    isEggless: false,
+    isSugarless: false,
+    isExpress2Hour: true,
+    recipientTags: ["For Her", "For Him"],
+    occasionTags: ["Valentine's Day", "Anniversary", "Birthday"]
   },
   {
     id: "p6",
     name: "Pastel Perfection Cupcake Dozen",
-    description: "An assortment of 12 gourmet cupcakes: 4 Chocolate Fudge, 4 Vanilla Bean Raspberry, and 4 Meyer Lemon Blackberry. Each topped with a velvety swirl of meringue buttercream and sprinkles.",
+    description: "An assortment of 12 gourmet cupcakes: 4 Chocolate Fudge, 4 Vanilla Bean Raspberry, and 4 Meyer Lemon Blackberry. Each topped with a velvety swirl of buttercream.",
     price: 36.0,
     image: "https://images.unsplash.com/photo-1519869325930-281384150729?auto=format&fit=crop&w=800&q=80",
     category: "Cupcakes",
@@ -185,11 +210,119 @@ export const DEFAULT_PRODUCTS: Product[] = [
         id: "r6",
         customerName: "Lucas Grey",
         rating: 5,
-        text: "Brought these to an office party and they disappeared in 5 minutes! Super light, fluffy, and look incredibly cute.",
+        text: "Brought these to an office party and they disappeared in 5 minutes!",
         createdAt: "2026-07-10T09:15:00Z",
         approved: true
       }
-    ]
+    ],
+    isEggless: true,
+    isSugarless: false,
+    isExpress2Hour: true,
+    recipientTags: ["For Kids", "For Him", "For Her"],
+    occasionTags: ["Easter", "Christmas", "Tihar", "Birthday"]
+  }
+];
+
+export const DEFAULT_FESTIVALS: FestivalEvent[] = [
+  {
+    id: "f_teej",
+    title: "🌸 Teej Celebration Special",
+    date: "Nepali BS Calendar",
+    type: "nepal",
+    bannerText: "Teej Festival: Enjoy 15% OFF Eggless Cakes & Sweets! Use code: TEEJ15",
+    code: "TEEJ15",
+    discountPercent: 15,
+    image: "https://images.unsplash.com/photo-1565958011703-44f9829ba187?auto=format&fit=crop&w=600&q=80",
+    active: true
+  },
+  {
+    id: "f_dashain",
+    title: "🪔 Bada Dashain Grand Festival",
+    date: "Nepali BS Calendar",
+    type: "nepal",
+    bannerText: "Vijaya Dashami: Pre-order Festival Cakes & Get Free Delivery across all zones!",
+    code: "DASHAIN2026",
+    discountPercent: 10,
+    image: "https://images.unsplash.com/photo-1535254973040-607b474cb50d?auto=format&fit=crop&w=600&q=80",
+    active: true
+  },
+  {
+    id: "f_fathers_day",
+    title: "👨‍👧‍👦 Father's Day (Kuse Aunsi & AD)",
+    date: "Dual Festival Calendar",
+    type: "nepal",
+    bannerText: "Father's Day Special: Custom Photo Cakes & Espresso Drips 10% OFF! Code: DAD10",
+    code: "DAD10",
+    discountPercent: 10,
+    image: "https://images.unsplash.com/photo-1578985545062-69928b1d9587?auto=format&fit=crop&w=600&q=80",
+    active: true
+  },
+  {
+    id: "f_christmas",
+    title: "🎄 Christmas & Holiday Magic",
+    date: "Western AD Calendar",
+    type: "western",
+    bannerText: "Christmas Magic: 20% OFF Holiday Yule Logs & Cupcake Boxes! Code: XMAS20",
+    code: "XMAS20",
+    discountPercent: 20,
+    image: "https://images.unsplash.com/photo-1519869325930-281384150729?auto=format&fit=crop&w=600&q=80",
+    active: true
+  },
+  {
+    id: "f_mothers_day",
+    title: "💐 Mother's Day Special",
+    date: "Western AD Calendar",
+    type: "western",
+    bannerText: "Mother's Day: Free Fresh Flower Bouquet with every Floral Cake order!",
+    code: "MOMFLOWER",
+    discountPercent: 15,
+    image: "https://images.unsplash.com/photo-1535141192574-5d4897c13636?auto=format&fit=crop&w=600&q=80",
+    active: true
+  }
+];
+
+export const DEFAULT_ADDONS: AddonGiftItem[] = [
+  {
+    id: "ad_candles",
+    name: "Golden Celebration Candle Set (Pack of 12)",
+    price: 3.50,
+    quantity: 1,
+    image: "https://images.unsplash.com/photo-1530103862676-de8c9debad1d?auto=format&fit=crop&w=400&q=80"
+  },
+  {
+    id: "ad_roses",
+    name: "Deluxe Fresh Red Rose Bouquet",
+    price: 18.00,
+    quantity: 1,
+    image: "https://images.unsplash.com/photo-1561181286-d3fee7d55364?auto=format&fit=crop&w=400&q=80"
+  },
+  {
+    id: "ad_champagne",
+    name: "Non-Alcoholic Sparkling Apple Champagne (750ml)",
+    price: 12.50,
+    quantity: 1,
+    image: "https://images.unsplash.com/photo-1510812431401-41d2bd2722f3?auto=format&fit=crop&w=400&q=80"
+  },
+  {
+    id: "ad_teddy",
+    name: "Soft & Cuddly Plush Teddy Bear (25cm)",
+    price: 9.50,
+    quantity: 1,
+    image: "https://images.unsplash.com/photo-1559454403-b8fb88521f11?auto=format&fit=crop&w=400&q=80"
+  },
+  {
+    id: "ad_card",
+    name: "Handwritten Customized Greeting Card",
+    price: 2.50,
+    quantity: 1,
+    image: "https://images.unsplash.com/photo-1513519245088-0e12902e5a38?auto=format&fit=crop&w=400&q=80"
+  },
+  {
+    id: "ad_party_pack",
+    name: "Party Confetti Poppers & Birthday Crown Pack",
+    price: 4.50,
+    quantity: 1,
+    image: "https://images.unsplash.com/photo-1464349095431-e9a21285b5f3?auto=format&fit=crop&w=400&q=80"
   }
 ];
 
@@ -206,8 +339,8 @@ export const DEFAULT_CUSTOM_OPTIONS: CustomCakeOptions = {
     { name: "Red Velvet Sponge", price: 25.0 },
     { name: "Zesty Meyer Lemon Sponge", price: 22.0 },
     { name: "Matcha Green Tea Sponge", price: 28.0 },
-    { name: "Gluten-Free Almond Almond Vanilla", price: 30.0 },
-    { name: "Vegan Spiced Carrot & Walnut Sponge", price: 30.0 }
+    { name: "Gluten-Free Almond Vanilla Sponge", price: 30.0 },
+    { name: "Eggless Vegan Spiced Carrot Sponge", price: 30.0 }
   ],
   fillings: [
     { name: "Fresh Raspberry Compote", price: 8.0 },
@@ -215,14 +348,14 @@ export const DEFAULT_CUSTOM_OPTIONS: CustomCakeOptions = {
     { name: "Dark Chocolate Ganache", price: 10.0 },
     { name: "Meyer Lemon Curd", price: 8.0 },
     { name: "Creamy Vanilla Bean Pastry Custard", price: 7.0 },
-    { name: "Whipped Coconut Vanilla Cream (Vegan)", price: 9.0 }
+    { name: "Whipped Coconut Vanilla Cream (Vegan & Eggless)", price: 9.0 }
   ],
   frostings: [
     { name: "Swiss Meringue Buttercream", price: 10.0 },
     { name: "Rich Belgian Chocolate Fudge Buttercream", price: 12.0 },
     { name: "Signature Whipped Cream Cheese Frosting", price: 11.0 },
     { name: "Smooth Rolled Fondant (Premium Finish)", price: 20.0 },
-    { name: "Fluffy Coconut Dream Frosting (Vegan)", price: 12.0 }
+    { name: "Fluffy Coconut Dream Frosting (Vegan & Eggless)", price: 12.0 }
   ],
   toppings: [
     { name: "Fresh Organic Berries (Strawberry & Blackberry)", price: 10.0 },
@@ -237,7 +370,10 @@ export const DEFAULT_CUSTOM_OPTIONS: CustomCakeOptions = {
 export const DEFAULT_COUPONS: Coupon[] = [
   { id: "c1", code: "WELCOME10", discountPercent: 10, active: true },
   { id: "c2", code: "SWEETCAKE", discountPercent: 15, active: true },
-  { id: "c3", code: "ADMINVIP", discountPercent: 50, active: true }
+  { id: "c3", code: "TEEJ15", discountPercent: 15, active: true },
+  { id: "c4", code: "DAD10", discountPercent: 10, active: true },
+  { id: "c5", code: "XMAS20", discountPercent: 20, active: true },
+  { id: "c6", code: "ADMINVIP", discountPercent: 50, active: true }
 ];
 
 export const DEFAULT_INVENTORY: InventoryItem[] = [
@@ -249,3 +385,4 @@ export const DEFAULT_INVENTORY: InventoryItem[] = [
   { id: "i6", name: "Edible 24K Gold Leaves", stockLevel: "Low", quantity: 5, unit: "sheets", lastUpdated: "2026-07-10" },
   { id: "i7", name: "Gluten-Free Almond Meal", stockLevel: "Out of Stock", quantity: 0, unit: "kg", lastUpdated: "2026-07-12" }
 ];
+

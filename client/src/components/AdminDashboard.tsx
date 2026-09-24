@@ -271,7 +271,7 @@ export default function AdminDashboard({
           "Content-Type": "application/json",
           Authorization: `Bearer ${token}`,
         },
-        body: JSON.stringify({ code: couponCode, discountPercent: couponDiscount }),
+        body: JSON.stringify({ code: couponCode.trim().toUpperCase(), discountPercent: couponDiscount }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Failed to create coupon");
@@ -1067,13 +1067,11 @@ export default function AdminDashboard({
                       <td className="px-3 py-3 text-amber-900/60 font-mono">{usr.email}</td>
                       <td className="px-3 py-3">
                         <span className={`px-2 py-0.5 rounded-full text-[9px] font-bold uppercase ${
-                          usr.role === "admin"
+                          usr.role === "shopowner"
                             ? "bg-purple-100 text-purple-800"
-                            : usr.role === "staff"
-                            ? "bg-pink-100 text-pink-800"
                             : "bg-blue-100 text-blue-800"
                         }`}>
-                          {usr.role}
+                          {usr.role === "shopowner" ? "Shop Owner" : "Customer"}
                         </span>
                       </td>
                     </tr>

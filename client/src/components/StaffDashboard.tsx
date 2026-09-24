@@ -386,10 +386,10 @@ export default function StaffDashboard({ onRefreshOrders }: StaffDashboardProps)
                         <p className="text-[10px] italic text-center py-4 text-amber-900/40">No message logs started with customer yet.</p>
                       ) : (
                         selectedOrder.messages.map((m) => (
-                          <div key={m.id} className={`flex flex-col ${m.sender === "staff" ? "items-end" : "items-start"}`}>
-                            <span className="text-[9px] text-amber-900/50 mb-0.5">{m.sender === "staff" ? "You" : `${m.senderName} (Client)`}</span>
+                          <div key={m.id} className={`flex flex-col ${m.sender === "shopowner" ? "items-end" : "items-start"}`}>
+                            <span className="text-[9px] text-amber-900/50 mb-0.5">{m.sender === "shopowner" ? "You" : `${m.senderName} (Client)`}</span>
                             <div className={`p-2.5 rounded-xl text-[11px] leading-normal max-w-[90%] ${
-                              m.sender === "staff"
+                              m.sender === "shopowner"
                                 ? "bg-amber-950 text-amber-50 rounded-tr-none"
                                 : "bg-amber-100/50 border border-amber-200 text-amber-950 rounded-tl-none shadow-sm"
                             }`}>
