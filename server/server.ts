@@ -1,12 +1,28 @@
+import dotenv from "dotenv";
 import express from "express";
 import cors from "cors";
 import path from "path";
-import fs from "fs";
+
+dotenv.config();
+dotenv.config({ path: path.resolve(process.cwd(), "server", ".env") });
 import crypto from "crypto";
 import { createServer as createViteServer } from "vite";
 import { GoogleGenAI } from "@google/genai";
 import { DEFAULT_HOMEPAGE, DEFAULT_PRODUCTS, DEFAULT_CUSTOM_OPTIONS, DEFAULT_COUPONS, DEFAULT_INVENTORY, DEFAULT_FESTIVALS, DEFAULT_ADDONS } from "./data";
-import { User, Product, CustomCakeOptions, Order, HomepageContent, Coupon, InventoryItem, RestockRequest, ChatMessage, OrderStatus, DeliveryZone, FestivalEvent, AddonGiftItem } from "./types";
+import { User, Product, CustomCakeOptions, Order, HomepageContent, Coupon, InventoryItem, RestockRequest, ChatMessage, OrderStatus, DeliveryZone, FestivalEvent, AddonGiftItem, Inquiry } from "./types";
+import { initDatabase, readDB, writeDB, DatabaseSchema } from "./db";
+import { uploadImageToCloudinary, uploadImagesToCloudinary, deleteImageFromCloudinary, isCloudinaryConfigured } from "./cloudinary";
+import { hashPassword, needsPasswordHashUpgrade, verifyPassword } from "./passwords";
+import { hashResetCode, requirePasswordResetSecret, verifyResetCode } from "./passwordResetCrypto";
+import {
+  dispatchEmailById,
+  enqueueOrderPlacedEmails,
+  enqueueOrderReadyEmail,
+  enqueuePasswordResetEmail,
+  enqueueRegistrationEmail,
+  startEmailRetryWorker,
+  transactionalEmailService,
+} from "./emailService";
 
 // Initialize Gemini SDK with telemetry headers
 const ai = new GoogleGenAI({
@@ -22,182 +38,63 @@ const app = express();
 const PORT = 3000;
 
 app.use(cors());
-app.use(express.json());
+app.use(express.json({ limit: "15mb" }));
 
-// Setup storage directories
-const DATA_DIR = path.join(process.cwd(), "data");
-const DB_FILE = path.join(DATA_DIR, "db.json");
+const PASSWORD_RESET_CODE_TTL_MS = 10 * 60 * 1000;
+const PASSWORD_RESET_REQUEST_COOLDOWN_MS = 60 * 1000;
+const PASSWORD_RESET_REQUEST_WINDOW_MS = 60 * 60 * 1000;
+const PASSWORD_RESET_MAX_REQUESTS_PER_USER = 5;
+const PASSWORD_RESET_MAX_REQUESTS_PER_IP = 10;
+const PASSWORD_RESET_MAX_ATTEMPTS = 5;
+const PASSWORD_RESET_GENERIC_MESSAGE = "If an account matches that email, a verification code will be sent.";
+const passwordResetRequestsByIp = new Map<string, number[]>();
 
-if (!fs.existsSync(DATA_DIR)) {
-  fs.mkdirSync(DATA_DIR, { recursive: true });
+function consumePasswordResetIpLimit(ip: string, now: number): boolean {
+  const recentRequests = (passwordResetRequestsByIp.get(ip) || []).filter(
+    (timestamp) => now - timestamp < PASSWORD_RESET_REQUEST_WINDOW_MS,
+  );
+  if (recentRequests.length >= PASSWORD_RESET_MAX_REQUESTS_PER_IP) {
+    passwordResetRequestsByIp.set(ip, recentRequests);
+    return false;
+  }
+
+  recentRequests.push(now);
+  passwordResetRequestsByIp.set(ip, recentRequests);
+  return true;
 }
 
-interface DatabaseSchema {
-  users: (User & { passwordHash: string })[];
-  sessions: Record<string, string>; // token -> userId
-  products: Product[];
-  customOptions: CustomCakeOptions;
-  orders: Order[];
-  homepageContent: HomepageContent;
-  coupons: Coupon[];
-  inventory: InventoryItem[];
-  restockRequests: RestockRequest[];
-  deliveryZones: DeliveryZone[];
-  festivals: FestivalEvent[];
-  addons: AddonGiftItem[];
-}
+function invalidateResetChallenge(db: DatabaseSchema, challengeId: string, status: "invalidated" | "locked") {
+  const challenge = db.passwordResetChallenges.find((candidate) => candidate.id === challengeId);
+  if (challenge) challenge.status = status;
 
-// Password hashing helper
-function hashPassword(password: string): string {
-  return crypto.createHash("sha256").update(password + "cakeshop_salt_secret_2026").digest("hex");
+  const delivery = db.emailDeliveries.find((candidate) => candidate.id === `password-reset/${challengeId}`);
+  if (delivery && delivery.status === "pending") {
+    delivery.status = "failed";
+    delivery.encryptedContent = undefined;
+    delivery.lastError = "Password reset challenge is no longer active";
+  }
 }
 
 // Seed Database
 function getInitialDatabase(): DatabaseSchema {
-  const users = [
-    {
-      id: "u_customer",
-      name: "Jessica Smith",
-      email: "customer@cakeshop.com",
-      role: "customer" as const,
-      phone: "555-0199",
-      addresses: ["123 Sweet Tooth Lane, Frosting Hills", "742 Evergreen Terrace, Springfield"],
-      wishlist: ["p1", "p3"],
-      orderCount: 3,
-      referralCode: "REF-JESSICA10",
-      loyaltyPoints: 150,
-      passwordHash: hashPassword("customer123"),
-    },
-    {
-      id: "u_admin",
-      name: "Victoria Delights",
-      email: "admin@cakeshop.com",
-      role: "shopowner" as const,
-      phone: "555-0888",
-      passwordHash: hashPassword("admin123"),
-    },
-  ];
-
-  const now = new Date();
-  const sampleOrders: Order[] = [
-    {
-      id: "ORD-9823",
-      customerId: "u_customer",
-      customerName: "Jessica Smith",
-      customerPhone: "555-0199",
-      deliveryType: "pickup",
-      pickupOutlet: "Amsterdam Central Bakery Outlet",
-      deliveryDateTime: new Date(now.getTime() + 86400000).toISOString().slice(0, 16), // Tomorrow
-      status: "Baking",
-      orderStepStatus: "Baking",
-      totalPrice: 45.0,
-      createdAt: new Date(now.getTime() - 43200000).toISOString(),
-      callbackRequested: false,
-      items: [
-        {
-          id: "p1",
-          name: "Classic Triple Chocolate Drip Cake",
-          price: 45.0,
-          quantity: 1,
-          image: "https://images.unsplash.com/photo-1578985545062-69928b1d9587?auto=format&fit=crop&w=800&q=80",
-          flavor: "Rich Chocolate Sponge",
-          size: "6 inch (serves 8-10)",
-        },
-      ],
-      messages: [],
-    },
-    {
-      id: "ORD-CUSTOM-441",
-      customerId: "u_customer",
-      customerName: "Jessica Smith",
-      customerPhone: "555-0199",
-      deliveryType: "delivery",
-      deliveryDateTime: new Date(now.getTime() + 259200000).toISOString().slice(0, 16), // 3 days from now
-      deliveryAddress: "123 Sweet Tooth Lane, Frosting Hills",
-      status: "Received",
-      orderStepStatus: "Received",
-      totalPrice: 118.0,
-      createdAt: now.toISOString(),
-      callbackRequested: true,
-      items: [
-        {
-          id: "custom-item",
-          name: "Custom Masterpiece Cake",
-          price: 118.0,
-          quantity: 1,
-          image: "https://images.unsplash.com/photo-1535254973040-607b474cb50d?auto=format&fit=crop&w=600&q=80",
-          isCustom: true,
-          customSpecs: {
-            shape: "Heart",
-            tiers: 2,
-            flavor: "Rich Chocolate Fudge Sponge",
-            filling: "Fresh Raspberry Compote",
-            frosting: "Swiss Meringue Buttercream",
-            colorTheme: "Pastel Pink & Gold",
-            toppings: ["Fresh Organic Berries (Strawberry & Blackberry)", "Edible 24K Gold Leaf Details"],
-            message: "Happy Anniversary!",
-          },
-        },
-      ],
-      messages: [
-        {
-          id: "m1",
-          sender: "shopowner" as const,
-          senderName: "Victoria Delights",
-          text: "Hi Jessica! Your heart-shaped custom cake design looks absolutely wonderful. We have allocated a slot for you on your requested delivery date. Would you like a chocolate frosting touch inside, or keep it strictly raspberry?",
-          createdAt: new Date(now.getTime() - 600000).toISOString(),
-        },
-        {
-          id: "m2",
-          sender: "customer",
-          senderName: "Jessica Smith",
-          text: "Raspberry compote is perfect, but yes, a little dark chocolate ganache lining would be incredible!",
-          createdAt: now.toISOString(),
-        },
-      ],
-    },
-  ];
-
   return {
-    users,
+    users: [],
     sessions: {},
     products: DEFAULT_PRODUCTS,
     customOptions: DEFAULT_CUSTOM_OPTIONS,
-    orders: sampleOrders,
+    orders: [],
     homepageContent: DEFAULT_HOMEPAGE,
     coupons: DEFAULT_COUPONS,
     inventory: DEFAULT_INVENTORY,
     restockRequests: [],
     deliveryZones: [
       { name: "Amsterdam", lat: 52.3676, lng: 4.9041, radiusKm: 15 },
-      { name: "Utrecht", lat: 52.0907, lng: 5.1214, radiusKm: 12 },
-      { name: "Rotterdam", lat: 51.9244, lng: 4.4777, radiusKm: 12 },
     ],
     festivals: DEFAULT_FESTIVALS,
     addons: DEFAULT_ADDONS,
+    emailDeliveries: [],
+    passwordResetChallenges: [],
   };
-}
-
-// Database Read/Write Utilities
-function readDB(): DatabaseSchema {
-  try {
-    if (!fs.existsSync(DB_FILE)) {
-      const initial = getInitialDatabase();
-      fs.writeFileSync(DB_FILE, JSON.stringify(initial, null, 2));
-      return initial;
-    }
-    const data = fs.readFileSync(DB_FILE, "utf-8");
-    return JSON.parse(data);
-  } catch (error) {
-    console.error("Error reading database file, resetting database", error);
-    const initial = getInitialDatabase();
-    fs.writeFileSync(DB_FILE, JSON.stringify(initial, null, 2));
-    return initial;
-  }
-}
-
-function writeDB(db: DatabaseSchema): void {
-  fs.writeFileSync(DB_FILE, JSON.stringify(db, null, 2));
 }
 
 // Session Auth Middleware
@@ -268,7 +165,10 @@ app.post("/api/auth/register", (req, res) => {
   // Create session
   const token = crypto.randomBytes(32).toString("hex");
   db.sessions[token] = newUser.id;
+  const signupTime = new Date().toISOString();
+  const registrationEmailId = enqueueRegistrationEmail(db.emailDeliveries, newUser, signupTime);
   writeDB(db);
+  dispatchEmailById(registrationEmailId);
 
   const { passwordHash, ...userResponse } = newUser;
   res.status(201).json({ token, user: userResponse });
@@ -277,10 +177,14 @@ app.post("/api/auth/register", (req, res) => {
 // Register as Shop Owner (requires passcode)
 app.post("/api/auth/register-shopowner", (req, res) => {
   const { name, email, password, phone, passcode } = req.body;
-  const SHOP_OWNER_PASSCODE = process.env.SHOP_OWNER_PASSCODE || "namaste2024";
 
   if (!name || !email || !password) {
     res.status(400).json({ error: "Name, email, and password are required" });
+    return;
+  }
+  const SHOP_OWNER_PASSCODE = process.env.SHOP_OWNER_PASSCODE;
+  if (!SHOP_OWNER_PASSCODE) {
+    res.status(503).json({ error: "Shop owner registration is not configured" });
     return;
   }
   if (passcode !== SHOP_OWNER_PASSCODE) {
@@ -307,7 +211,10 @@ app.post("/api/auth/register-shopowner", (req, res) => {
   db.users.push(newOwner);
   const token = crypto.randomBytes(32).toString("hex");
   db.sessions[token] = newOwner.id;
+  const signupTime = new Date().toISOString();
+  const registrationEmailId = enqueueRegistrationEmail(db.emailDeliveries, newOwner, signupTime);
   writeDB(db);
+  dispatchEmailById(registrationEmailId);
   const { passwordHash, ...userResponse } = newOwner;
   res.status(201).json({ token, user: userResponse });
 });
@@ -321,17 +228,167 @@ app.post("/api/auth/login", (req, res) => {
 
   const db = readDB();
   const user = db.users.find((u) => u.email.toLowerCase() === email.toLowerCase());
-  if (!user || user.passwordHash !== hashPassword(password)) {
+  if (!user || !verifyPassword(password, user.passwordHash)) {
     res.status(401).json({ error: "Invalid email or password" });
     return;
   }
 
+  if (needsPasswordHashUpgrade(user.passwordHash)) {
+    user.passwordHash = hashPassword(password);
+  }
   const token = crypto.randomBytes(32).toString("hex");
   db.sessions[token] = user.id;
   writeDB(db);
 
   const { passwordHash, ...userResponse } = user;
   res.json({ token, user: userResponse });
+});
+
+app.post("/api/auth/forgot-password", (req, res) => {
+  const now = Date.now();
+  const clientIp = req.ip || "unknown";
+  if (!consumePasswordResetIpLimit(clientIp, now)) {
+    res.status(202).json({ message: PASSWORD_RESET_GENERIC_MESSAGE });
+    return;
+  }
+
+  const email = typeof req.body?.email === "string" ? req.body.email.trim().toLowerCase() : "";
+  if (!email || email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    res.status(400).json({ error: "Enter a valid email address." });
+    return;
+  }
+
+  try {
+    requirePasswordResetSecret();
+  } catch (error) {
+    console.error("[Auth] Password reset is unavailable:", error);
+    res.status(503).json({ error: "Password reset is temporarily unavailable. Please try again later." });
+    return;
+  }
+
+  const db = readDB();
+  const user = db.users.find((candidate) => candidate.email.toLowerCase() === email);
+  if (user) {
+    const recentChallenges = db.passwordResetChallenges.filter(
+      (challenge) =>
+        challenge.userId === user.id &&
+        now - Date.parse(challenge.createdAt) < PASSWORD_RESET_REQUEST_WINDOW_MS,
+    );
+    const mostRecentChallenge = recentChallenges.reduce<DatabaseSchema["passwordResetChallenges"][number] | null>(
+      (latest, challenge) =>
+        !latest || Date.parse(challenge.createdAt) > Date.parse(latest.createdAt) ? challenge : latest,
+      null,
+    );
+
+    if (
+      recentChallenges.length < PASSWORD_RESET_MAX_REQUESTS_PER_USER &&
+      (!mostRecentChallenge ||
+        now - Date.parse(mostRecentChallenge.createdAt) >= PASSWORD_RESET_REQUEST_COOLDOWN_MS)
+    ) {
+      for (const challenge of db.passwordResetChallenges) {
+        if (challenge.userId === user.id && challenge.status === "active") {
+          invalidateResetChallenge(db, challenge.id, "invalidated");
+        }
+      }
+
+      const challengeId = `pr_${crypto.randomUUID()}`;
+      const code = crypto.randomInt(100_000, 1_000_000).toString();
+      const createdAt = new Date(now).toISOString();
+      const expiresAt = new Date(now + PASSWORD_RESET_CODE_TTL_MS).toISOString();
+      db.passwordResetChallenges.push({
+        id: challengeId,
+        userId: user.id,
+        codeHash: hashResetCode(challengeId, code),
+        createdAt,
+        expiresAt,
+        attempts: 0,
+        status: "active",
+      });
+      const deliveryId = enqueuePasswordResetEmail(
+        db.emailDeliveries,
+        user.email,
+        challengeId,
+        code,
+        createdAt,
+        expiresAt,
+      );
+      if (!deliveryId) {
+        invalidateResetChallenge(db, challengeId, "invalidated");
+      }
+
+      writeDB(db);
+      dispatchEmailById(deliveryId);
+    }
+  }
+
+  res.status(202).json({ message: PASSWORD_RESET_GENERIC_MESSAGE });
+});
+
+app.post("/api/auth/reset-password", (req, res) => {
+  const { code, newPassword } = req.body || {};
+  const email = typeof req.body?.email === "string" ? req.body.email.trim().toLowerCase() : "";
+  if (
+    !email ||
+    email.length > 254 ||
+    typeof code !== "string" ||
+    !/^\d{6}$/.test(code) ||
+    typeof newPassword !== "string" ||
+    newPassword.length < 8 ||
+    newPassword.length > 128
+  ) {
+    res.status(400).json({ error: "Enter a valid email, six-digit code, and password of at least 8 characters." });
+    return;
+  }
+
+  try {
+    requirePasswordResetSecret();
+  } catch (error) {
+    console.error("[Auth] Password reset is unavailable:", error);
+    res.status(503).json({ error: "Password reset is temporarily unavailable. Please try again later." });
+    return;
+  }
+
+  const db = readDB();
+  const user = db.users.find((candidate) => candidate.email.toLowerCase() === email);
+  const now = Date.now();
+  const challenge = user
+    ? db.passwordResetChallenges
+        .filter((candidate) => candidate.userId === user.id && candidate.status === "active")
+        .sort((left, right) => Date.parse(right.createdAt) - Date.parse(left.createdAt))[0]
+    : undefined;
+
+  if (!user || !challenge || Date.parse(challenge.expiresAt) <= now) {
+    if (challenge && Date.parse(challenge.expiresAt) <= now) {
+      invalidateResetChallenge(db, challenge.id, "invalidated");
+      writeDB(db);
+    }
+    res.status(400).json({ error: "Invalid or expired verification code." });
+    return;
+  }
+
+  if (!verifyResetCode(challenge.id, code, challenge.codeHash)) {
+    challenge.attempts += 1;
+    if (challenge.attempts >= PASSWORD_RESET_MAX_ATTEMPTS) {
+      invalidateResetChallenge(db, challenge.id, "locked");
+    }
+    writeDB(db);
+    res.status(400).json({ error: "Invalid or expired verification code." });
+    return;
+  }
+
+  user.passwordHash = hashPassword(newPassword);
+  challenge.status = "used";
+  for (const otherChallenge of db.passwordResetChallenges) {
+    if (otherChallenge.userId === user.id && otherChallenge.status === "active") {
+      invalidateResetChallenge(db, otherChallenge.id, "invalidated");
+    }
+  }
+  for (const [token, userId] of Object.entries(db.sessions)) {
+    if (userId === user.id) delete db.sessions[token];
+  }
+  writeDB(db);
+
+  res.json({ message: "Password changed. Sign in with your new password." });
 });
 
 app.get("/api/auth/me", authenticate, (req, res) => {
@@ -360,12 +417,15 @@ app.get("/api/products", (req, res) => {
 });
 
 // Admin-only product modification
-app.post("/api/products", authenticate, requireRole(["shopowner"]), (req, res) => {
+app.post("/api/products", authenticate, requireRole(["shopowner"]), async (req, res) => {
   const { name, description, price, image, category, flavors, sizes, allergens } = req.body;
   if (!name || !price || !category) {
     res.status(400).json({ error: "Product name, price, and category are required" });
     return;
   }
+
+  const rawImage = image || "https://images.unsplash.com/photo-1578985545062-69928b1d9587?auto=format&fit=crop&w=800&q=80";
+  const hostedImage = await uploadImageToCloudinary(rawImage, "products");
 
   const db = readDB();
   const newProduct: Product = {
@@ -373,7 +433,7 @@ app.post("/api/products", authenticate, requireRole(["shopowner"]), (req, res) =
     name,
     description: description || "",
     price: Number(price),
-    image: image || "https://images.unsplash.com/photo-1578985545062-69928b1d9587?auto=format&fit=crop&w=800&q=80",
+    image: hostedImage,
     category,
     flavors: flavors || [],
     sizes: sizes || ["Standard"],
@@ -388,7 +448,7 @@ app.post("/api/products", authenticate, requireRole(["shopowner"]), (req, res) =
   res.status(201).json(newProduct);
 });
 
-app.put("/api/products/:id", authenticate, requireRole(["shopowner"]), (req, res) => {
+app.put("/api/products/:id", authenticate, requireRole(["shopowner"]), async (req, res) => {
   const { id } = req.params;
   const db = readDB();
   const productIndex = db.products.findIndex((p) => p.id === id);
@@ -397,10 +457,21 @@ app.put("/api/products/:id", authenticate, requireRole(["shopowner"]), (req, res
     return;
   }
 
+  const oldImage = db.products[productIndex].image;
+  const body = { ...req.body };
+  if (body.image) {
+    body.image = await uploadImageToCloudinary(body.image, "products");
+  }
+
+  // Delete old Cloudinary image if it was replaced or cleared
+  if (body.image !== undefined && oldImage && body.image !== oldImage) {
+    await deleteImageFromCloudinary(oldImage);
+  }
+
   const updatedProduct = {
     ...db.products[productIndex],
-    ...req.body,
-    price: req.body.price !== undefined ? Number(req.body.price) : db.products[productIndex].price,
+    ...body,
+    price: body.price !== undefined ? Number(body.price) : db.products[productIndex].price,
   };
 
   db.products[productIndex] = updatedProduct;
@@ -408,16 +479,21 @@ app.put("/api/products/:id", authenticate, requireRole(["shopowner"]), (req, res
   res.json(updatedProduct);
 });
 
-app.delete("/api/products/:id", authenticate, requireRole(["shopowner"]), (req, res) => {
+app.delete("/api/products/:id", authenticate, requireRole(["shopowner"]), async (req, res) => {
   const { id } = req.params;
   const db = readDB();
-  const initialLen = db.products.length;
-  db.products = db.products.filter((p) => p.id !== id);
-  if (db.products.length === initialLen) {
+  const productToDelete = db.products.find((p) => p.id === id);
+  if (!productToDelete) {
     res.status(404).json({ error: "Product not found" });
     return;
   }
+  db.products = db.products.filter((p) => p.id !== id);
   writeDB(db);
+
+  if (productToDelete.image) {
+    await deleteImageFromCloudinary(productToDelete.image);
+  }
+
   res.json({ success: true, message: "Product deleted successfully" });
 });
 
@@ -571,30 +647,124 @@ app.get("/api/pickup-outlets", (req, res) => {
       city: "Amsterdam",
       lat: 52.3780,
       lng: 4.8980,
-      hours: "08:00 AM - 08:00 PM Daily",
+      hours: "10:00 AM - 01:00 PM (All days)",
       phone: "+31 20 555 0199"
     },
     {
       id: "outlet_utrecht",
-      name: "Utrecht City Center Outlet",
-      address: "Vredenburg 12, 3511 BA Utrecht",
+      name: "Utrecht City Canal Boutique",
+      address: "Oudegracht 112, 3511 AP Utrecht",
       city: "Utrecht",
-      lat: 52.0915,
-      lng: 5.1150,
-      hours: "09:00 AM - 07:00 PM Daily",
-      phone: "+31 30 555 0288"
+      lat: 52.0907,
+      lng: 5.1214,
+      hours: "10:00 AM - 01:00 PM (All days)",
+      phone: "+31 30 555 0188"
     },
     {
       id: "outlet_rotterdam",
-      name: "Rotterdam Plaza Outlet",
-      address: "Coolsingel 42, 3012 AD Rotterdam",
+      name: "Rotterdam Plaza Boutique",
+      address: "Lijnbaan 78, 3012 EK Rotterdam",
       city: "Rotterdam",
-      lat: 51.9215,
-      lng: 4.4790,
-      hours: "09:00 AM - 08:00 PM Daily",
-      phone: "+31 10 555 0377"
+      lat: 51.9225,
+      lng: 4.4792,
+      hours: "10:00 AM - 01:00 PM (All days)",
+      phone: "+31 10 555 0177"
     }
   ]);
+});
+
+// -------------------------------------------------------------
+// Muffin AI Bakery Assistant Route
+// -------------------------------------------------------------
+app.post("/api/gemini/cake-assistant", (req, res) => {
+  const { message = "", lang = "en" } = req.body;
+  const lower = message.toLowerCase();
+  const isNl = lang === "nl";
+
+  if (
+    lower.includes("advance") ||
+    lower.includes("book") ||
+    lower.includes("boeken") ||
+    lower.includes("vooraf") ||
+    lower.includes("notice") ||
+    lower.includes("tijd")
+  ) {
+    return res.json({
+      text: isNl
+        ? "📅 Bestelrichtlijnen: Kant-en-klare bento-taarten zijn klaar met 24 uur vooraf bestellen. Standaard maatwerk vereist minimaal 48 uur, en grote feesttaarten vereisen 14 dagen (2 weken)."
+        : "📅 Advance Booking: Off-the-shelf Bento cakes require 24 hours advance order. Standard custom builds require at least 48 hours notice, and larger celebration cakes require 14 days (2 weeks)."
+    });
+  }
+
+  if (
+    lower.includes("hour") ||
+    lower.includes("open") ||
+    lower.includes("day") ||
+    lower.includes("dag") ||
+    lower.includes("opening") ||
+    lower.includes("tijd")
+  ) {
+    return res.json({
+      text: isNl
+        ? "⏰ Openingstijden: Onze winkels zijn alle dagen geopend! Ophaaluren zijn van 10:00 tot 13:00 uur (maandag t/m zondag)."
+        : "⏰ Opening Hours: We are open all days of the week! Store pickup window is 10:00 AM – 1:00 PM (Monday through Sunday)."
+    });
+  }
+
+  if (
+    lower.includes("deliver") ||
+    lower.includes("pickup") ||
+    lower.includes("where") ||
+    lower.includes("location") ||
+    lower.includes("bezorg") ||
+    lower.includes("ophaal") ||
+    lower.includes("filiaal") ||
+    lower.includes("locatie")
+  ) {
+    return res.json({
+      text: isNl
+        ? "🏪 Afhalen in de winkel: Thuisbezorging is momenteel stopgezet (alleen ophalen). U kunt uw verse taart afhalen bij onze filialen in Amsterdam Centraal, Utrecht Centrum of Rotterdam Plaza tussen 10:00 en 13:00 uur."
+        : "🏪 Store Pickup: Home delivery is currently removed (pickup only). You can collect your freshly baked cake at our Amsterdam Central, Utrecht City, or Rotterdam Plaza boutiques between 10:00 AM and 1:00 PM."
+    });
+  }
+
+  if (
+    lower.includes("flavor") ||
+    lower.includes("filling") ||
+    lower.includes("frosting") ||
+    lower.includes("smaak") ||
+    lower.includes("vulling") ||
+    lower.includes("glazuur")
+  ) {
+    return res.json({
+      text: isNl
+        ? "🍰 Smaken & Vullingen: Wij bieden Chocolate Sponge, Eggless Sponge en Vanilla Sponge. Vullingen: Chocolade, Vanille, Aardbeienjam, Mangoroom en Chocolade Ganache. Glazuur: Buttercream, Swiss Meringue, Slagroom en Ganache met regenbooghagel!"
+        : "🍰 Flavors & Fillings: We bake Chocolate Sponge, Eggless Sponge, and Vanilla Sponge. Internal fillings include Chocolate, Vanilla, Strawberry Jam, Mango Cream, and Chocolate Ganache, topped with Swiss Meringue or Buttercream and Rainbow Sprinkles!"
+    });
+  }
+
+  if (
+    lower.includes("allergy") ||
+    lower.includes("allerg") ||
+    lower.includes("nut") ||
+    lower.includes("gluten") ||
+    lower.includes("egg") ||
+    lower.includes("vegan") ||
+    lower.includes("dieet")
+  ) {
+    return res.json({
+      text: isNl
+        ? "🌱 Dieetopties: We hebben eivrije (eggless), glutenvrije, zuivelvrije en suikervrije opties! Let op: onze bakkerij verwerkt ook noten en tarwe. Geef eventuele allergieën altijd door in uw bestelnotitie."
+        : "🌱 Dietary Options: We bake delicious Eggless, Gluten-Free, Dairy-Free, and Sugar-Free cakes. Please always specify any allergies in your order notes!"
+    });
+  }
+
+  // Friendly default
+  return res.json({
+    text: isNl
+      ? "Namaste! 🙏🧁 Ik ben Muffin van Namaste Cake ('Baked with love'). Wij zijn dagelijks geopend van 10:00 tot 13:00 uur voor afhalen in Amsterdam, Utrecht en Rotterdam. Bento-taarten vereisen 24 uur vooraf en maatwerk taarten vereisen 14 dagen. Waarmee kan ik u helpen?"
+      : "Namaste! 🙏🧁 I'm Muffin from Namaste Cake ('Baked with love'). We are open all days from 10:00 AM – 1:00 PM for store pickup in Amsterdam, Utrecht, and Rotterdam. Bento cakes require 24 hours advance notice, and custom cakes require 14 days. How can I help you?"
+  });
 });
 
 // -------------------------------------------------------------
@@ -695,7 +865,7 @@ app.get("/api/orders", authenticate, (req, res) => {
   }
 });
 
-app.post("/api/orders", (req, res) => {
+app.post("/api/orders", async (req, res) => {
   // Optional auth: Supports registered users OR guest checkout
   const authHeader = req.headers.authorization;
   let user: User | undefined = undefined;
@@ -725,8 +895,31 @@ app.post("/api/orders", (req, res) => {
     guestName,
     guestEmail,
     guestPhone,
-    addonGifts
+    addonGifts,
+    checkoutRequestId,
+    paymentMethod = "payment_link",
   } = req.body;
+
+  if (
+    checkoutRequestId !== undefined &&
+    (typeof checkoutRequestId !== "string" || !/^[A-Za-z0-9_-]{16,128}$/.test(checkoutRequestId))
+  ) {
+    res.status(400).json({ error: "Invalid checkout request ID" });
+    return;
+  }
+
+  if (checkoutRequestId) {
+    const existingOrder = db.orders.find((order) => order.checkoutRequestId === checkoutRequestId);
+    if (existingOrder) {
+      res.status(200).json(existingOrder);
+      return;
+    }
+  }
+
+  if (paymentMethod !== "cash_on_delivery" && paymentMethod !== "payment_link") {
+    res.status(400).json({ error: "Invalid payment method" });
+    return;
+  }
 
   if (!items || items.length === 0 || !deliveryType || !deliveryDateTime) {
     res.status(400).json({ error: "Items, delivery details, and date are required" });
@@ -739,13 +932,22 @@ app.post("/api/orders", (req, res) => {
     return;
   }
 
-  // Enforce 2-week minimum booking advance
+  // Advance booking validation:
+  // - Custom build cakes require 2 weeks (14 days) advance order
+  // - Shelf bento cakes require 24 hours advance order
+  const hasCustomCake = items.some((item: any) => item.isCustom);
   const deliveryDate = new Date(deliveryDateTime);
-  const twoWeeksFromNow = new Date();
-  twoWeeksFromNow.setDate(twoWeeksFromNow.getDate() + 14);
-  if (deliveryDate < twoWeeksFromNow) {
+  const now = Date.now();
+  const diffHours = (deliveryDate.getTime() - now) / (1000 * 60 * 60);
+
+  if (hasCustomCake && diffHours < 14 * 24 - 1) { // 14 days with 1 hour grace
     res.status(400).json({
-      error: "Orders must be placed at least 2 weeks in advance. Please select a later delivery date.",
+      error: "Custom Built Cakes require at least 14 days (2 weeks) advance notice. Please select a later date.",
+    });
+    return;
+  } else if (!hasCustomCake && diffHours < 23) { // 24 hours with 1 hour grace
+    res.status(400).json({
+      error: "Off-the-shelf Bento cakes require at least 24 hours advance order. Please select a later date.",
     });
     return;
   }
@@ -789,13 +991,32 @@ app.post("/api/orders", (req, res) => {
   const customerId = user ? user.id : ("guest_" + crypto.randomUUID().slice(0, 8));
   const customerName = user ? user.name : (guestName || "Guest Customer");
   const customerPhone = user ? (user.phone || req.body.customerPhone || "555-0100") : (guestPhone || "555-0100");
+  const customerEmail = user ? user.email : (guestEmail || "");
+
+  const hostedItems = await Promise.all(
+    items.map(async (item: any) => {
+      const updated = { ...item };
+      if (updated.image) {
+        updated.image = await uploadImageToCloudinary(updated.image, "orders");
+      }
+      if (updated.customSpecs?.referenceImage) {
+        updated.customSpecs = {
+          ...updated.customSpecs,
+          referenceImage: await uploadImageToCloudinary(updated.customSpecs.referenceImage, "custom-cakes"),
+        };
+      }
+      return updated;
+    })
+  );
 
   const newOrder: Order = {
     id: "ORD-" + Math.floor(1000 + Math.random() * 9000),
+    checkoutRequestId,
     customerId,
     customerName,
     customerPhone,
-    items,
+    customerEmail,
+    items: hostedItems,
     deliveryType,
     deliveryDateTime,
     deliveryTimeSlot: deliveryTimeSlot || "Standard Booking Slot",
@@ -803,6 +1024,7 @@ app.post("/api/orders", (req, res) => {
     pickupOutlet,
     status: "Received",
     orderStepStatus: "Received",
+    paymentMethod,
     totalPrice,
     promoCode: codeToVerify || undefined,
     discountApplied,
@@ -826,7 +1048,14 @@ app.post("/api/orders", (req, res) => {
   }
 
   db.orders.push(newOrder);
+  const emailIds =
+    paymentMethod === "cash_on_delivery"
+      ? enqueueOrderPlacedEmails(db.emailDeliveries, newOrder, customerEmail)
+      : [];
   writeDB(db);
+  for (const emailId of emailIds) {
+    dispatchEmailById(emailId);
+  }
   res.status(201).json(newOrder);
 });
 
@@ -848,8 +1077,19 @@ app.put("/api/orders/:id/status", authenticate, requireRole(["shopowner"]), (req
     return;
   }
 
+  const wasReady = order.status === "Ready";
   order.status = status as OrderStatus;
+  const customerEmail =
+    order.customerEmail ||
+    order.guestEmail ||
+    db.users.find((user) => user.id === order.customerId)?.email ||
+    "";
+  const readyEmailId =
+    status === "Ready" && !wasReady
+      ? enqueueOrderReadyEmail(db.emailDeliveries, order, customerEmail)
+      : null;
   writeDB(db);
+  dispatchEmailById(readyEmailId);
   res.json(order);
 });
 
@@ -1060,11 +1300,34 @@ app.get("/api/homepage", (req, res) => {
   res.json(db.homepageContent);
 });
 
-app.put("/api/homepage", authenticate, requireRole(["shopowner"]), (req, res) => {
+app.put("/api/homepage", authenticate, requireRole(["shopowner"]), async (req, res) => {
   const db = readDB();
+  const oldHero = db.homepageContent.heroImage;
+  const oldGalleryUrls = new Set((db.homepageContent.gallery || []).map((g: any) => g.url).filter(Boolean));
+  const body = { ...req.body };
+  if (body.heroImage) {
+    body.heroImage = await uploadImageToCloudinary(body.heroImage, "homepage");
+  }
+  if (body.heroImage !== undefined && oldHero && body.heroImage !== oldHero) {
+    await deleteImageFromCloudinary(oldHero);
+  }
+  if (Array.isArray(body.gallery)) {
+    body.gallery = await Promise.all(
+      body.gallery.map(async (g: any) => ({
+        ...g,
+        url: g.url ? await uploadImageToCloudinary(g.url, "homepage") : g.url,
+      }))
+    );
+    const newGalleryUrls = new Set(body.gallery.map((g: any) => g.url).filter(Boolean));
+    for (const oldUrl of oldGalleryUrls) {
+      if (!newGalleryUrls.has(oldUrl)) {
+        await deleteImageFromCloudinary(oldUrl);
+      }
+    }
+  }
   db.homepageContent = {
     ...db.homepageContent,
-    ...req.body,
+    ...body,
   };
   writeDB(db);
   res.json(db.homepageContent);
@@ -1362,10 +1625,83 @@ app.get("/api/admin/reports", authenticate, requireRole(["shopowner"]), (req, re
 });
 
 // -------------------------------------------------------------
+// Direct Image Upload (Cloudinary)
+// -------------------------------------------------------------
+app.post("/api/upload", async (req, res) => {
+  const { image, folder, oldUrl } = req.body || {};
+  if (!image || typeof image !== "string") {
+    return res.status(400).json({ error: "Image payload is required." });
+  }
+  const url = await uploadImageToCloudinary(image, folder || "uploads");
+  if (oldUrl && typeof oldUrl === "string" && oldUrl !== url) {
+    await deleteImageFromCloudinary(oldUrl);
+  }
+  res.json({ url, cloudinaryEnabled: isCloudinaryConfigured() });
+});
+
+app.delete("/api/upload", async (req, res) => {
+  const { url } = req.body || {};
+  if (!url || typeof url !== "string") {
+    return res.status(400).json({ error: "Image URL is required." });
+  }
+  const deleted = await deleteImageFromCloudinary(url);
+  res.json({ success: true, deleted });
+});
+
+// -------------------------------------------------------------
+// Website Inquiries (Email to Shop + Photo Upload)
+// -------------------------------------------------------------
+app.post("/api/inquiries", async (req, res) => {
+  const { name, email, phone, message, photos } = req.body || {};
+
+  if (!name || !email || !phone || !message) {
+    return res.status(400).json({ error: "Name, email, phone number, and message are required." });
+  }
+
+  const rawPhotos = Array.isArray(photos) ? photos.slice(0, 4) : [];
+  const uploadedPhotos = await uploadImagesToCloudinary(rawPhotos, "inquiries");
+
+  const inquiry: Inquiry = {
+    id: `INQ-${Date.now()}`,
+    name: String(name).trim(),
+    email: String(email).trim(),
+    phone: String(phone).trim(),
+    message: String(message).trim(),
+    photos: uploadedPhotos,
+    createdAt: new Date().toISOString(),
+  };
+
+  const db = readDB();
+  if (!db.inquiries) {
+    db.inquiries = [];
+  }
+  db.inquiries.unshift(inquiry);
+  writeDB(db);
+
+  console.log(
+    `[INQUIRY EMAIL -> orders@namastecake.nl] From: ${inquiry.name} <${inquiry.email}> (${inquiry.phone}) | Photos: ${inquiry.photos.length} | Message: ${inquiry.message}`
+  );
+
+  res.status(201).json({
+    success: true,
+    inquiryId: inquiry.id,
+    message: "Inquiry sent to shop successfully.",
+  });
+});
+
+app.get("/api/inquiries", authenticate, requireRole(["shopowner"]), (req, res) => {
+  const db = readDB();
+  res.json(db.inquiries || []);
+});
+
+// -------------------------------------------------------------
 // Vite and Static File Serving
 // -------------------------------------------------------------
 
 async function startServer() {
+  await initDatabase(getInitialDatabase);
+  startEmailRetryWorker();
+
   if (process.env.NODE_ENV !== "production") {
     console.log("Starting server in DEVELOPMENT mode with Vite integration.");
     const vite = await createViteServer({

@@ -1,18 +1,18 @@
 import { Product, CustomCakeOptions, HomepageContent, Coupon, InventoryItem, FestivalEvent, AddonGiftItem } from "./types";
 
 export const DEFAULT_HOMEPAGE: HomepageContent = {
-  heroTitle: "Artisanal Cakes Crafted with Love",
+  heroTitle: "Baked with love",
   heroSubtitle: "Indulge in our exquisite hand-baked custom cakes, cupcakes, and seasonal pastries designed for life's most beautiful celebrations.",
-  heroTagline: "Sweetening your milestones, one slice at a time.",
+  heroTagline: "Baked with love — Sweetening your milestones, one slice at a time.",
   heroImage: "https://images.unsplash.com/photo-1535141192574-5d4897c13636?auto=format&fit=crop&w=1200&q=80",
-  aboutText: "Welcome to Namaste Cake Bakery, where culinary passion meets artistic expression. We specialize in high-quality, handcrafted custom cakes made from the finest organic ingredients. From breathtaking wedding cakes to playful birthday treats and allergy-friendly bakes, our master decorators bring your dream creations to life.",
+  aboutText: "Welcome to Namaste Cake Bakery, where culinary passion meets artistic expression. We specialize in high-quality, handcrafted custom cakes made from the finest organic ingredients. From breathtaking celebration cakes to playful birthday treats and allergy-friendly bakes, our master decorators bring your dream creations to life.",
   testimonials: [
     {
       id: "t1",
       author: "Eleanor Vance",
-      role: "Bride",
+      role: "Event Host",
       rating: 5,
-      text: "The custom wedding cake was an absolute masterpiece! Not only was it visually stunning, but the combination of lemon curd and vanilla bean sponge was incredibly moist. Our guests are still talking about it!"
+      text: "The custom celebration cake was an absolute masterpiece! Not only was it visually stunning, but the combination of lemon curd and vanilla bean sponge was incredibly moist. Our guests are still talking about it!"
     },
     {
       id: "t2",
@@ -33,7 +33,7 @@ export const DEFAULT_HOMEPAGE: HomepageContent = {
     {
       id: "g1",
       url: "https://images.unsplash.com/photo-1535254973040-607b474cb50d?auto=format&fit=crop&w=600&q=80",
-      caption: "Floral Dream Wedding Cake"
+      caption: "Floral Dream Celebration Cake"
     },
     {
       id: "g2",
@@ -55,12 +55,78 @@ export const DEFAULT_HOMEPAGE: HomepageContent = {
 
 export const DEFAULT_PRODUCTS: Product[] = [
   {
+    id: "bento-1",
+    name: "Korean Pastel Heart Bento Cake",
+    description: "Adorable 4-inch mini bento cake in an eco-friendly clamshell box. Delicate vanilla sponge layered with fresh strawberry compote, coated in pastel pink Swiss meringue and hand-piped vintage heart scrolls. Ready in 24 hours!",
+    price: 18.50,
+    image: "https://images.unsplash.com/photo-1535254973040-607b474cb50d?auto=format&fit=crop&w=800&q=80",
+    category: "Bento Cakes (Off the Shelf)",
+    flavors: ["Vanilla Sponge", "Strawberry Jam Filling", "Swiss Meringue"],
+    sizes: ["4 inch Bento (serves 1-2)"],
+    allergens: ["Wheat/Gluten", "Dairy", "Eggs"],
+    available: true,
+    rating: 5.0,
+    reviews: [
+      {
+        id: "rb1",
+        customerName: "Sophie Van Dijk",
+        rating: 5,
+        text: "The cutest bento cake ever! Tasted so fresh and moist, perfect gift.",
+        createdAt: "2026-09-15T10:00:00Z",
+        approved: true
+      }
+    ],
+    isEggless: false,
+    isSugarless: false,
+    isExpress2Hour: false,
+    recipientTags: ["For Her", "For Kids"],
+    occasionTags: ["Birthday", "Anniversary"]
+  },
+  {
+    id: "bento-2",
+    name: "Chocolate Ganache Teddy Bento Cake",
+    description: "Decadent 4-inch Belgian chocolate sponge filled with silky chocolate ganache, topped with a cute hand-piped teddy bear and chocolate rainbow sprinkles. Perfect 24-hour off-the-shelf treat.",
+    price: 19.50,
+    image: "https://images.unsplash.com/photo-1578985545062-69928b1d9587?auto=format&fit=crop&w=800&q=80",
+    category: "Bento Cakes (Off the Shelf)",
+    flavors: ["Chocolate Sponge", "Chocolate Ganache"],
+    sizes: ["4 inch Bento (serves 1-2)"],
+    allergens: ["Wheat/Gluten", "Dairy", "Eggs"],
+    available: true,
+    rating: 4.9,
+    reviews: [],
+    isEggless: false,
+    isSugarless: false,
+    isExpress2Hour: false,
+    recipientTags: ["For Kids", "For Him"],
+    occasionTags: ["Birthday"]
+  },
+  {
+    id: "bento-3",
+    name: "Eggless Daisy Vanilla Bento Cake",
+    description: "Fluffy 100% eggless vanilla sponge with smooth mango cream filling, adorned with cheerful yellow & white daisies. Ready with 24 hours advance order.",
+    price: 20.00,
+    image: "https://images.unsplash.com/photo-1565958011703-44f9829ba187?auto=format&fit=crop&w=800&q=80",
+    category: "Bento Cakes (Off the Shelf)",
+    flavors: ["Eggless Sponge", "Mango Cream"],
+    sizes: ["4 inch Bento (serves 1-2)"],
+    allergens: ["Wheat/Gluten (Eggless)"],
+    available: true,
+    rating: 5.0,
+    reviews: [],
+    isEggless: true,
+    isSugarless: false,
+    isExpress2Hour: false,
+    recipientTags: ["For Her", "For Parents"],
+    occasionTags: ["Birthday", "Mother's Day"]
+  },
+  {
     id: "p1",
     name: "Classic Triple Chocolate Drip Cake",
     description: "Layers of decadent dark chocolate sponge filled with rich milk chocolate ganache, frosted with smooth Belgian chocolate buttercream, and finished with a glossy dark chocolate drip and chocolate curls.",
     price: 45.0,
     image: "https://images.unsplash.com/photo-1578985545062-69928b1d9587?auto=format&fit=crop&w=800&q=80",
-    category: "Signature",
+    category: "Bento Cakes (Off the Shelf)",
     flavors: ["Rich Chocolate Sponge", "Belgian Chocolate Buttercream"],
     sizes: ["6 inch (serves 8-10)", "8 inch (serves 12-16)", "10 inch (serves 20-25)"],
     allergens: ["Wheat/Gluten", "Dairy", "Eggs"],
@@ -92,11 +158,11 @@ export const DEFAULT_PRODUCTS: Product[] = [
   },
   {
     id: "p2",
-    name: "Enchanted Garden Wedding Cake",
+    name: "Enchanted Garden Celebration Cake",
     description: "Elegant 3-tier celebration cake featuring layers of Madagascar vanilla bean sponge and organic raspberry compote, wrapped in velvet-smooth Swiss meringue buttercream and adorned with fresh, edible pastel blossoms.",
     price: 180.0,
     image: "https://images.unsplash.com/photo-1535141192574-5d4897c13636?auto=format&fit=crop&w=800&q=80",
-    category: "Wedding",
+    category: "Celebration",
     flavors: ["Madagascar Vanilla Bean Sponge", "Organic Raspberry Compote"],
     sizes: ["3-Tier Compact (serves 30-40)", "3-Tier Grand (serves 60-80)"],
     allergens: ["Wheat/Gluten", "Dairy", "Eggs"],
@@ -107,7 +173,7 @@ export const DEFAULT_PRODUCTS: Product[] = [
         id: "r3",
         customerName: "Olivia Smith",
         rating: 5,
-        text: "Beyond beautiful and tasted like heaven. Thank you Namaste Cake for making our wedding day perfect!",
+        text: "Beyond beautiful and tasted like heaven. Thank you Namaste Cake for making our special day perfect!",
         createdAt: "2026-06-25T18:15:00Z",
         approved: true
       }
@@ -116,7 +182,7 @@ export const DEFAULT_PRODUCTS: Product[] = [
     isSugarless: false,
     isExpress2Hour: false,
     recipientTags: ["For Her", "For Parents"],
-    occasionTags: ["Wedding", "Anniversary", "Mother's Day"]
+    occasionTags: ["Celebration", "Anniversary", "Mother's Day"]
   },
   {
     id: "p3",
@@ -327,43 +393,34 @@ export const DEFAULT_ADDONS: AddonGiftItem[] = [
 ];
 
 export const DEFAULT_CUSTOM_OPTIONS: CustomCakeOptions = {
-  shapes: ["Round", "Square", "Heart", "Hexagon"],
+  shapes: ["Round", "Heart", "Square"],
   tiers: [
     { count: 1, multiplier: 1.0 },
     { count: 2, multiplier: 1.8 },
     { count: 3, multiplier: 2.6 }
   ],
   flavors: [
-    { name: "Rich Chocolate Fudge Sponge", price: 25.0 },
-    { name: "Madagascar Vanilla Bean Sponge", price: 20.0 },
-    { name: "Red Velvet Sponge", price: 25.0 },
-    { name: "Zesty Meyer Lemon Sponge", price: 22.0 },
-    { name: "Matcha Green Tea Sponge", price: 28.0 },
-    { name: "Gluten-Free Almond Vanilla Sponge", price: 30.0 },
-    { name: "Eggless Vegan Spiced Carrot Sponge", price: 30.0 }
+    { name: "Chocolate Sponge", price: 25.0 },
+    { name: "Eggless Sponge", price: 28.0 },
+    { name: "Vanilla Sponge", price: 20.0 }
   ],
   fillings: [
-    { name: "Fresh Raspberry Compote", price: 8.0 },
-    { name: "Salted Caramel Drizzle", price: 6.0 },
-    { name: "Dark Chocolate Ganache", price: 10.0 },
-    { name: "Meyer Lemon Curd", price: 8.0 },
-    { name: "Creamy Vanilla Bean Pastry Custard", price: 7.0 },
-    { name: "Whipped Coconut Vanilla Cream (Vegan & Eggless)", price: 9.0 }
+    { name: "Chocolate", price: 8.0 },
+    { name: "Vanilla", price: 7.0 },
+    { name: "Vanilla with Strawberry jam", price: 9.0 },
+    { name: "Mango Cream", price: 9.0 },
+    { name: "Chocolate Ganache", price: 10.0 }
   ],
   frostings: [
-    { name: "Swiss Meringue Buttercream", price: 10.0 },
-    { name: "Rich Belgian Chocolate Fudge Buttercream", price: 12.0 },
-    { name: "Signature Whipped Cream Cheese Frosting", price: 11.0 },
-    { name: "Smooth Rolled Fondant (Premium Finish)", price: 20.0 },
-    { name: "Fluffy Coconut Dream Frosting (Vegan & Eggless)", price: 12.0 }
+    { name: "Buttercream", price: 10.0 },
+    { name: "Swiss Meringue", price: 12.0 },
+    { name: "Signature Whipped Cream", price: 11.0 },
+    { name: "Ganache", price: 12.0 }
   ],
   toppings: [
-    { name: "Fresh Organic Berries (Strawberry & Blackberry)", price: 10.0 },
-    { name: "Edible 24K Gold Leaf Details", price: 25.0 },
-    { name: "Macarons & Buttercream Swirls", price: 12.0 },
-    { name: "Edible Pastel Sugar Flowers", price: 15.0 },
-    { name: "Glitter Sparkles & Rainbow Sprinkles", price: 5.0 },
-    { name: "Crushed Roasted Pistachios & Almonds", price: 8.0 }
+    { name: "Rainbow Sprinkles", price: 4.0 },
+    { name: "Fresh Organic Berries", price: 8.0 },
+    { name: "Edible 24K Gold Leaf Details", price: 15.0 }
   ]
 };
 
@@ -381,8 +438,7 @@ export const DEFAULT_INVENTORY: InventoryItem[] = [
   { id: "i2", name: "Belgian Organic Cocoa Powder", stockLevel: "Normal", quantity: 45, unit: "kg", lastUpdated: "2026-07-12" },
   { id: "i3", name: "Premium Swiss Unsalted Butter", stockLevel: "Low", quantity: 8, unit: "kg", lastUpdated: "2026-07-12" },
   { id: "i4", name: "Organic Farm Eggs", stockLevel: "Normal", quantity: 300, unit: "units", lastUpdated: "2026-07-12" },
-  { id: "i5", name: "High-Grade Cake Pastry Flour", stockLevel: "Normal", quantity: 120, unit: "kg", lastUpdated: "2026-07-12" },
+  { id: "i5", name: "High-Grade Cake Pastry Flour", stockLevel: "Normal", quantity: 120, unit: "kg", lastUpdated: "2026-07-11" },
   { id: "i6", name: "Edible 24K Gold Leaves", stockLevel: "Low", quantity: 5, unit: "sheets", lastUpdated: "2026-07-10" },
   { id: "i7", name: "Gluten-Free Almond Meal", stockLevel: "Out of Stock", quantity: 0, unit: "kg", lastUpdated: "2026-07-12" }
 ];
-

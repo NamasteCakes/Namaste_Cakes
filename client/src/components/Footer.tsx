@@ -1,19 +1,11 @@
-import React, { useState, useEffect } from "react";
-import { Mail, Phone, MapPin, Clock, Heart, ArrowRight } from "lucide-react";
+import React, { useState } from "react";
+import { Clock, Heart, ArrowRight } from "lucide-react";
 import { useLanguage } from "../context/LanguageContext";
 
 export default function Footer() {
-  const { t } = useLanguage();
+  const { t, lang } = useLanguage();
   const [email, setEmail] = useState("");
   const [subscribed, setSubscribed] = useState(false);
-  const [zones, setZones] = useState<{name:string}[]>([]);
-
-  useEffect(() => {
-    fetch("/api/delivery-zones")
-      .then(r => r.json())
-      .then(d => setZones(d.zones || []))
-      .catch(() => setZones([{name:"Amsterdam"},{name:"Utrecht"},{name:"Rotterdam"}]));
-  }, []);
 
   const handleSubscribe = (e: React.FormEvent) => {
     e.preventDefault();
@@ -24,21 +16,28 @@ export default function Footer() {
   };
 
   return (
-    <footer className="bg-amber-950 text-amber-50">
-      
+    <footer className="bg-[#57313f] text-[#fff5f2] mt-12">
       {/* Newsletter Block */}
-      <div className="border-b border-amber-900/60 py-12">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 grid grid-cols-1 lg:grid-cols-2 gap-8 items-center">
+      <div className="border-b border-[#ffffff2a] py-10">
+        <div className="site-container grid grid-cols-1 lg:grid-cols-2 gap-8 items-center">
           <div>
-            <h3 className="text-xl sm:text-2xl font-serif font-semibold text-pink-300">Join the Namaste Cake Family</h3>
-            <p className="text-sm text-amber-200/80 mt-2">
-              Subscribe to receive updates on our seasonal collections, exclusive promotions, allergy-safe menus, and baking tips!
+            <h3 className="text-2xl font-serif font-medium text-white tracking-[-0.03em]">
+              {lang === "nl" ? "Sluit u aan bij " : "Join the "}
+              <span className="text-[#efcbd2] italic">Namaste Cake</span>
+              {lang === "nl" ? "" : " Family"}
+            </h3>
+            <p className="text-sm text-[#f6e5e6]/80 mt-1">
+              {lang === "nl"
+                ? "Ontvang updates over onze nieuwe bento collecties, maatwerk opties en allergievrije menu's."
+                : "Subscribe for updates on seasonal collections, fresh bento bakes, and allergy-friendly menus."}
             </p>
           </div>
           <div>
             {subscribed ? (
-              <div className="p-4 bg-pink-900/30 border border-pink-500/30 rounded-2xl text-center text-pink-200 text-sm font-medium">
-                🎉 Welcome to the club! Check your inbox soon for your 10% WELCOME coupon.
+              <div className="p-3.5 bg-[#85465b]/50 border border-[#efcbd2]/40 rounded-full text-center text-[#fff5f2] text-xs font-semibold">
+                {lang === "nl"
+                  ? "Welkom! Uw kortingscode is WELCOME10."
+                  : "Welcome to the club! Your discount coupon is WELCOME10."}
               </div>
             ) : (
               <form onSubmit={handleSubscribe} className="flex gap-2">
@@ -47,15 +46,15 @@ export default function Footer() {
                   required
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  placeholder="Enter your email address"
-                  className="w-full px-4 py-3 text-sm bg-amber-900/40 border border-amber-800/80 focus:border-pink-300 focus:outline-none focus:ring-1 focus:ring-pink-300 rounded-xl text-amber-50 placeholder:text-amber-200/50"
+                  placeholder={lang === "nl" ? "Voer uw e-mailadres in" : "Enter your email address"}
+                  className="w-full px-4 py-3 text-xs sm:text-sm bg-white/10 border border-[#ffffff2a] focus:border-[#d99aaa] focus:outline-none rounded-full text-white placeholder:text-[#e7cbd1]/70"
                 />
                 <button
                   type="submit"
-                  className="px-5 py-3 bg-pink-600 hover:bg-pink-700 text-white font-medium text-sm rounded-xl transition-colors flex items-center gap-1.5 shrink-0 cursor-pointer"
+                  className="px-6 py-3 bg-[#85465b] hover:bg-[#d99aaa] hover:text-[#57313f] text-white font-bold text-xs sm:text-sm rounded-full transition-colors flex items-center gap-1.5 shrink-0 cursor-pointer"
                 >
-                  Join
-                  <ArrowRight size={16} />
+                  {lang === "nl" ? "Aanmelden" : "Join"}
+                  <ArrowRight size={14} />
                 </button>
               </form>
             )}
@@ -64,19 +63,18 @@ export default function Footer() {
       </div>
 
       {/* Main Footer Links */}
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-10">
-        
+      <div className="site-container py-12 grid grid-cols-1 md:grid-cols-3 gap-8">
         {/* Brand Card */}
-        <div className="space-y-4">
-          <span className="font-serif text-2xl font-bold text-pink-300 tracking-tight">Sweet Delight</span>
-          <p className="text-sm text-amber-200/70 leading-relaxed">
-            Crafting magnificent, artistic custom cakes and hand-baked gourmet pastries using 100% organic, ethically sourced local ingredients.
-          </p>
-          <div className="flex gap-3 pt-2">
-            {["Instagram", "Facebook", "Pinterest", "TikTok"].map((network) => (
+        <div className="space-y-3">
+          <div className="font-serif text-[1.65rem] font-medium text-white tracking-[-0.03em]">
+            Namaste <span className="text-[#efcbd2] italic">Cake</span>
+          </div>
+          <p className="text-xs text-[#f6e5e6]/80 leading-relaxed">{t("footer_tagline")}</p>
+          <div className="flex gap-2 pt-2">
+            {["Instagram", "Facebook", "TikTok"].map((network) => (
               <span
                 key={network}
-                className="text-xs px-2.5 py-1 bg-amber-900/40 text-amber-200 hover:text-white border border-amber-800/80 rounded-md transition-colors cursor-pointer"
+                className="text-[11px] px-3 py-1 bg-white/10 text-[#f6e5e6] hover:bg-[#85465b] border border-[#ffffff2a] rounded-full transition-colors cursor-pointer"
               >
                 {network}
               </span>
@@ -85,66 +83,40 @@ export default function Footer() {
         </div>
 
         {/* Operating Hours */}
-        <div className="space-y-4">
-          <h4 className="text-sm font-semibold tracking-wider text-pink-300 uppercase">Bakery Hours</h4>
-          <ul className="space-y-2.5 text-sm text-amber-200/80">
+        <div className="space-y-3">
+          <h4 className="text-[11px] font-extrabold tracking-[0.16em] text-[#efcbd2] uppercase">
+            {t("footer_hours_title")}
+          </h4>
+          <ul className="space-y-2 text-xs text-[#f6e5e6]/85">
             <li className="flex items-center gap-2">
-              <Clock size={16} className="text-pink-400 shrink-0" />
-              <span>Tuesday – Friday: 8:00 AM – 6:00 PM</span>
+              <Clock size={15} className="text-[#d99aaa] shrink-0" />
+              <strong className="text-white">{t("footer_hours_daily")}</strong>
             </li>
-            <li className="flex items-center gap-2">
-              <Clock size={16} className="text-pink-400 shrink-0" />
-              <span>Saturday – Sunday: 8:00 AM – 4:00 PM</span>
-            </li>
-            <li className="flex items-center gap-2 text-red-300/80">
-              <Clock size={16} className="text-red-400 shrink-0" />
-              <span>Monday: Closed for deep cleaning</span>
-            </li>
+            <li className="text-[11px] text-[#e7cbd1] leading-relaxed">{t("footer_hours_notice")}</li>
           </ul>
         </div>
 
-        {/* Contact Info */}
-        <div className="space-y-4">
-          <h4 className="text-sm font-semibold tracking-wider text-pink-300 uppercase">Say Hello</h4>
-          <ul className="space-y-2.5 text-sm text-amber-200/80">
-            <li className="flex items-center gap-2">
-              <MapPin size={16} className="text-pink-400 shrink-0" />
-              <span>123 Sweet Tooth Lane, Frosting Hills</span>
-            </li>
-            <li className="flex items-center gap-2">
-              <Phone size={16} className="text-pink-400 shrink-0" />
-              <span>+1 (555) 345-CAKE</span>
-            </li>
-            <li className="flex items-center gap-2">
-              <Mail size={16} className="text-pink-400 shrink-0" />
-              <span>orders@sweetdelightbakery.com</span>
-            </li>
-          </ul>
-        </div>
-
-        {/* Local Delivery Info */}
-        <div className="space-y-4">
-          <h4 className="text-sm font-semibold tracking-wider text-pink-300 uppercase">Delivery Zone</h4>
-          <p className="text-sm text-amber-200/70 leading-relaxed">
-            We deliver safely within a 15-mile radius of our bakery with professional cooling vans. Setup & Tiered Delivery options available upon request.
-          </p>
-          <div className="p-3 bg-amber-900/30 border border-amber-800/80 rounded-xl text-xs text-pink-200 font-medium">
-            ⚠️ Standard Custom Designs require at least 48 hours notice. Larger Wedding Cakes require 14 days.
+        {/* Ordering Guidelines */}
+        <div className="space-y-3">
+          <h4 className="text-[11px] font-extrabold tracking-[0.16em] text-[#efcbd2] uppercase">
+            {lang === "nl" ? "Bestelrichtlijnen" : "Ordering Guidelines"}
+          </h4>
+          <div className="p-3.5 bg-white/10 border border-[#ffffff2a] rounded-2xl text-xs text-[#fff5f2] leading-relaxed font-medium">
+            {t("top_notice_bar")}
           </div>
+          <p className="text-[11px] text-[#e7cbd1]">{t("top_notice_bento_hint")}</p>
         </div>
-
       </div>
 
       {/* Copyright Footer */}
-      <div className="border-t border-amber-900/60 py-6 text-center text-xs text-amber-200/50">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row justify-between items-center gap-2">
-          <p>© 2026 Sweet Delight Artisanal Bakery. All rights reserved.</p>
-          <p className="flex items-center gap-1">
-            Baked with passion and <Heart size={12} className="text-pink-500 fill-pink-500" /> in California.
+      <div className="border-t border-[#ffffff2a] py-6 text-center text-xs text-[#e7cbd1]">
+        <div className="site-container flex flex-col sm:flex-row justify-between items-center gap-2">
+          <p>© 2026 {t("footer_rights")}</p>
+          <p className="flex items-center gap-1 text-[11px]">
+            {t("brand_tagline")} <Heart size={12} className="text-[#d99aaa] fill-[#d99aaa]" /> in the Netherlands.
           </p>
         </div>
       </div>
-
     </footer>
   );
 }

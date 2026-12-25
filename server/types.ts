@@ -29,7 +29,7 @@ export interface Product {
   description: string;
   price: number;
   image: string;
-  category: string; // "Wedding", "Birthday", "Signature", "Vegan & Gluten-Free", "Cupcakes"
+  category: string; // "Celebration", "Birthday", "Signature", "Vegan & Gluten-Free", "Cupcakes"
   flavors: string[];
   sizes: string[];
   allergens: string[];
@@ -96,9 +96,11 @@ export interface ChatMessage {
 
 export interface Order {
   id: string;
+  checkoutRequestId?: string;
   customerId: string;
   customerName: string;
   customerPhone: string;
+  customerEmail?: string;
   items: OrderItem[];
   deliveryType: "delivery" | "pickup";
   deliveryDateTime: string;
@@ -107,6 +109,7 @@ export interface Order {
   pickupOutlet?: string;
   status: OrderStatus;
   orderStepStatus?: OrderStepStatus;
+  paymentMethod?: "cash_on_delivery" | "payment_link";
   totalPrice: number;
   promoCode?: string;
   discountApplied?: number;
@@ -118,6 +121,37 @@ export interface Order {
   isGuestOrder?: boolean;
   guestEmail?: string;
   addonGifts?: AddonGiftItem[];
+}
+
+export type EmailDeliveryStatus = "pending" | "sending" | "sent" | "failed";
+
+export interface EmailDelivery {
+  id: string;
+  eventType: "registration-admin" | "order-customer" | "order-admin" | "ready-customer" | "password-reset";
+  recipient: string;
+  recipientType: "admin" | "customer";
+  subject: string;
+  html: string;
+  text: string;
+  encryptedContent?: string;
+  idempotencyKey: string;
+  status: EmailDeliveryStatus;
+  createdAt: string;
+  attempts: number;
+  nextAttemptAt: string;
+  expiresAt?: string;
+  resendEmailId?: string;
+  lastError?: string;
+}
+
+export interface PasswordResetChallenge {
+  id: string;
+  userId: string;
+  codeHash: string;
+  createdAt: string;
+  expiresAt: string;
+  attempts: number;
+  status: "active" | "used" | "invalidated" | "locked";
 }
 
 export interface CustomOption {
@@ -188,5 +222,15 @@ export interface FestivalEvent {
   discountPercent?: number;
   image: string;
   active: boolean;
+}
+
+export interface Inquiry {
+  id: string;
+  name: string;
+  email: string;
+  phone: string;
+  message: string;
+  photos: string[];
+  createdAt: string;
 }
 

@@ -1,6 +1,7 @@
 import React from "react";
 import { Gift, Plus, Check } from "lucide-react";
 import { AddonGiftItem } from "../types";
+import { useLanguage } from "../context/LanguageContext";
 
 interface AddonGiftsSelectorProps {
   addons: AddonGiftItem[];
@@ -13,7 +14,18 @@ export const AddonGiftsSelector: React.FC<AddonGiftsSelectorProps> = ({
   selectedAddons,
   onToggleAddon,
 }) => {
+  const { t, lang } = useLanguage();
+  const isNl = lang === "nl";
   const isSelected = (id: string) => selectedAddons.some((a) => a.id === id);
+
+  const getAddonName = (name: string) => {
+    if (!isNl) return name;
+    if (name.includes("Candles")) return "Sprankelende Feestkaarsen (Set van 6)";
+    if (name.includes("Rose")) return "Romantisch Boeket Verse Rozen";
+    if (name.includes("Greeting Card") || name.includes("Calligraphy")) return "Handgeschreven Luxe Wenskaart";
+    if (name.includes("Cider")) return "Alcoholvrije Mousserende Perzikcider (750ml)";
+    return name;
+  };
 
   return (
     <div className="bg-amber-50/50 border border-amber-200 rounded-2xl p-4 sm:p-5 mt-6">
@@ -23,10 +35,10 @@ export const AddonGiftsSelector: React.FC<AddonGiftsSelectorProps> = ({
         </div>
         <div>
           <h4 className="font-bold text-gray-900 text-sm sm:text-base">
-            🎁 Add Special Celebration Gifts
+            {t("addons_header_title")}
           </h4>
           <p className="text-xs text-gray-600">
-            Make your cake delivery extra memorable with candles, bouquets, champagne & cards!
+            {t("addons_header_desc")}
           </p>
         </div>
       </div>
@@ -54,7 +66,7 @@ export const AddonGiftsSelector: React.FC<AddonGiftsSelectorProps> = ({
 
               <div>
                 <h5 className="font-semibold text-gray-900 text-xs line-clamp-2 leading-tight mb-1">
-                  {addon.name}
+                  {getAddonName(addon.name)}
                 </h5>
                 <div className="flex items-center justify-between pt-1">
                   <span className="font-bold text-amber-800 text-xs">

@@ -27,7 +27,7 @@ export default function StaffDashboard({ onRefreshOrders }: StaffDashboardProps)
   // Daily Tasks list state
   const [tasks, setTasks] = useState([
     { id: 1, text: "Check oven pre-heat temperature calibrations", completed: true },
-    { id: 2, text: "Verify morning custom wedding cake callback logs", completed: false },
+    { id: 2, text: "Verify morning custom celebration cake callback logs", completed: false },
     { id: 3, text: "Prepare Swiss Meringue buttercream batch A", completed: false },
     { id: 4, text: "Unload morning strawberry delivery from chilled van", completed: true },
     { id: 5, text: "Mark low sugar and butter levels in stock log", completed: false },

@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import { Sparkles, Calendar, Gift, Check, ChevronRight } from "lucide-react";
 import { FestivalEvent } from "../types";
+import { useLanguage } from "../context/LanguageContext";
 
 interface DualFestivalBannerProps {
   festivals: FestivalEvent[];
@@ -13,6 +14,8 @@ export const DualFestivalBanner: React.FC<DualFestivalBannerProps> = ({
   onApplyCoupon,
   onFilterOccasion,
 }) => {
+  const { lang } = useLanguage();
+  const isNl = lang === "nl";
   const [activeTab, setActiveTab] = useState<"all" | "nepal" | "western">("all");
   const [copiedCode, setCopiedCode] = useState<string | null>(null);
 
@@ -30,53 +33,55 @@ export const DualFestivalBanner: React.FC<DualFestivalBannerProps> = ({
   };
 
   return (
-    <div className="bg-gradient-to-r from-amber-500 via-rose-500 to-purple-600 text-white shadow-lg rounded-2xl p-4 sm:p-6 mb-8 border border-white/20">
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-white/20 pb-4 mb-4">
+    <div className="bg-gradient-to-r from-[#57313f] via-[#703c50] to-[#85465b] text-white shadow-[0_18px_55px_rgba(79,43,56,0.12)] rounded-[20px] p-5 sm:p-6 mb-6 border border-[#d99aaa]/30">
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-white/15 pb-4 mb-4">
         <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-full bg-white/20 backdrop-blur-md flex items-center justify-center shrink-0">
-            <Sparkles className="w-6 h-6 text-yellow-200 animate-pulse" />
+          <div className="w-10 h-10 rounded-full bg-white/15 backdrop-blur-md flex items-center justify-center shrink-0">
+            <Sparkles className="w-5 h-5 text-[#f5e4e6]" />
           </div>
           <div>
-            <h2 className="text-xl sm:text-2xl font-bold flex items-center gap-2">
-              🎉 Festive Celebration Hub
+            <h2 className="text-xl sm:text-2xl font-serif font-medium tracking-[-0.03em] flex items-center gap-2">
+              {isNl ? "Feestelijke Seizoensacties" : "Festive Celebration Hub"}
             </h2>
-            <p className="text-xs sm:text-sm text-amber-100">
-              Nepali BS & Western AD Festival Specials • Pre-Order & Claim Discounts
+            <p className="text-xs sm:text-sm text-[#f5e4e6]/85">
+              {isNl
+                ? "Nepalese BS & Westerse AD Feestdagenspecials • Bestel Vooraf met Korting"
+                : "Nepali BS & Western AD Festival Specials • Pre-Order & Claim Discounts"}
             </p>
           </div>
         </div>
 
         {/* Tab Switcher */}
-        <div className="flex bg-black/30 p-1 rounded-xl self-start md:self-auto backdrop-blur-sm border border-white/10 text-xs sm:text-sm">
+        <div className="flex bg-black/20 p-1 rounded-full self-start md:self-auto backdrop-blur-sm border border-white/15 text-xs">
           <button
             onClick={() => setActiveTab("all")}
-            className={`px-3 py-1.5 rounded-lg transition-all font-medium ${
+            className={`px-3.5 py-1.5 rounded-full transition-all font-bold cursor-pointer ${
               activeTab === "all"
-                ? "bg-white text-gray-900 shadow-sm"
+                ? "bg-white text-[#57313f] shadow-sm"
                 : "text-white/80 hover:text-white"
             }`}
           >
-            🌟 All Events
+            {isNl ? "Alle" : "All Events"}
           </button>
           <button
             onClick={() => setActiveTab("nepal")}
-            className={`px-3 py-1.5 rounded-lg transition-all font-medium ${
+            className={`px-3.5 py-1.5 rounded-full transition-all font-bold cursor-pointer ${
               activeTab === "nepal"
-                ? "bg-amber-400 text-gray-900 shadow-sm"
+                ? "bg-[#f5e4e6] text-[#57313f] shadow-sm"
                 : "text-white/80 hover:text-white"
             }`}
           >
-            🪔 Nepali (BS)
+            {isNl ? "Nepalees (BS)" : "Nepali (BS)"}
           </button>
           <button
             onClick={() => setActiveTab("western")}
-            className={`px-3 py-1.5 rounded-lg transition-all font-medium ${
+            className={`px-3.5 py-1.5 rounded-full transition-all font-bold cursor-pointer ${
               activeTab === "western"
-                ? "bg-rose-400 text-gray-900 shadow-sm"
+                ? "bg-[#d99aaa] text-[#57313f] shadow-sm"
                 : "text-white/80 hover:text-white"
             }`}
           >
-            🎄 Western (AD)
+            {isNl ? "Westers (AD)" : "Western (AD)"}
           </button>
         </div>
       </div>
@@ -97,7 +102,7 @@ export const DualFestivalBanner: React.FC<DualFestivalBannerProps> = ({
                       : "bg-rose-400 text-gray-900"
                   }`}
                 >
-                  {fest.type === "nepal" ? "🇳🇵 BS Calendar" : "🌍 AD Calendar"}
+                  {fest.type === "nepal" ? "🇳🇵 BS Kalender" : "🌍 AD Kalender"}
                 </span>
                 <span className="text-xs text-amber-200 flex items-center gap-1 font-medium">
                   <Calendar className="w-3.5 h-3.5" /> {fest.date}
@@ -115,7 +120,7 @@ export const DualFestivalBanner: React.FC<DualFestivalBannerProps> = ({
                 >
                   {copiedCode === fest.code ? (
                     <>
-                      <Check className="w-3.5 h-3.5 text-green-600" /> Applied!
+                      <Check className="w-3.5 h-3.5 text-green-600" /> {isNl ? "Toegepast!" : "Applied!"}
                     </>
                   ) : (
                     <>
@@ -124,7 +129,7 @@ export const DualFestivalBanner: React.FC<DualFestivalBannerProps> = ({
                   )}
                 </button>
               ) : (
-                <span className="text-xs text-amber-200 font-semibold">Special Edition</span>
+                <span className="text-xs text-amber-200 font-semibold">{isNl ? "Speciale Editie" : "Special Edition"}</span>
               )}
 
               {onFilterOccasion && (
@@ -132,7 +137,7 @@ export const DualFestivalBanner: React.FC<DualFestivalBannerProps> = ({
                   onClick={() => onFilterOccasion(fest.title.split(" ")[1] || fest.title)}
                   className="text-xs text-white/90 hover:text-white underline flex items-center font-medium"
                 >
-                  Browse Cakes <ChevronRight className="w-3.5 h-3.5" />
+                  {isNl ? "Bekijk Taarten" : "Browse Cakes"} <ChevronRight className="w-3.5 h-3.5" />
                 </button>
               )}
             </div>

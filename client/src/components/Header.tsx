@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { ShoppingBag, User as UserIcon, LogOut, Menu, X, Shield } from "lucide-react";
+import { ShoppingBag, User as UserIcon, LogOut, Menu, X, Shield, Sparkles } from "lucide-react";
 import { User } from "../types";
 import { useLanguage } from "../context/LanguageContext";
 
@@ -26,55 +26,196 @@ export default function Header({
   const { lang, setLang, t } = useLanguage();
 
   const navItems = [
-    { id: "home", label: t("nav_home") },
-    { id: "browse", label: t("nav_browse") },
+    { id: "showcase", label: lang === "nl" ? "Galerij & Info" : "Gallery & Info" },
+    { id: "browse", label: t("nav_bento_shelf") },
     { id: "customizer", label: t("nav_custom") },
+    { id: "inquiry", label: t("nav_inquiry") },
   ];
 
   const handleNavClick = (tabId: string) => {
     setCurrentTab(tabId);
     setIsOpen(false);
+    if (tabId !== "inquiry") window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
   return (
-    <header className="sticky top-0 z-40 bg-white/95 border-b border-pink-100/80 backdrop-blur-md shadow-sm">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="flex justify-between items-center h-20">
+    <div className="sticky top-0 z-40">
+      {/* Announcement & Namaste Cake Promotion Bar */}
+      <div className="w-full bg-[#57313f] text-[#fff7f4] px-3 py-2 text-xs tracking-[0.06em] text-center flex flex-wrap items-center justify-center gap-x-3 gap-y-1">
+        <span className="font-semibold flex items-center gap-1.5 text-[#f5e4e6]">
+          <Sparkles size={12} className="text-[#d99aaa]" />
+          {lang === "nl" ? "Ambachtelijk. Vers. Namaste." : "Handcrafted. Fresh. Namaste."}
+        </span>
+        <span className="hidden md:inline opacity-40">•</span>
+        <span className="hidden sm:inline opacity-90">{t("top_notice_bento_hint")}</span>
+        <button
+          onClick={() => handleNavClick("customizer")}
+          className="text-[11px] font-bold bg-[#85465b] hover:bg-[#d99aaa] hover:text-[#57313f] text-white px-3 py-0.5 rounded-full transition-colors cursor-pointer"
+        >
+          {lang === "nl" ? "Ontwerp Taart →" : "Build Custom Cake →"}
+        </button>
+      </div>
 
-          {/* Logo — Namaste Cake */}
-          <div
-            onClick={() => handleNavClick("home")}
-            className="flex items-center gap-3 cursor-pointer group"
-          >
-            <img
-              src="/logo.png"
-              alt="Namaste Cake Logo"
-              className="w-14 h-14 object-contain rounded-full border-2 border-pink-100 shadow-md group-hover:scale-105 transition-transform duration-200"
-              onError={(e) => {
-                // Fallback if logo not found
-                (e.target as HTMLImageElement).style.display = "none";
-              }}
-            />
-            <div>
-              <span className="font-serif text-xl sm:text-2xl font-bold text-rose-800 tracking-tight leading-none block">
-                {t("brand_name")}
-              </span>
-              <span className="text-[10px] sm:text-xs font-mono tracking-wider text-pink-500 uppercase font-semibold leading-none block mt-0.5">
-                {t("brand_tagline")}
-              </span>
+      {/* Main Sticky Header */}
+      <header className="bg-[#fffdfb]/92 border-b border-[#eadadd]/80 backdrop-blur-md">
+        <div className="site-container">
+          <div className="flex justify-between items-center h-[78px] gap-4">
+            {/* Brand Logo — Namaste Cake */}
+            <div
+              onClick={() => handleNavClick("showcase")}
+              className="flex items-center gap-2.5 cursor-pointer group shrink-0"
+            >
+              <img
+                src="/logo.png"
+                alt="Namaste Cake Logo"
+                className="w-[50px] h-[50px] object-contain rounded-full border border-[#eadadd] bg-white group-hover:scale-105 transition-transform duration-200"
+                onError={(e) => {
+                  (e.target as HTMLImageElement).style.display = "none";
+                }}
+              />
+              <div>
+                <span className="font-serif text-[1.45rem] sm:text-[1.55rem] font-bold text-[#57313f] tracking-[-0.05em] leading-none block whitespace-nowrap">
+                  Namaste <i className="font-normal text-[#85465b]">Cake</i>
+                </span>
+                <span className="text-[10px] tracking-[0.14em] text-[#786b6e] uppercase font-bold leading-none block mt-1">
+                  {t("brand_tagline")}
+                </span>
+              </div>
+            </div>
+
+            {/* Desktop Navigation */}
+            <nav className="hidden lg:flex items-center gap-6">
+              {navItems.map((item) => (
+                <button
+                  key={item.id}
+                  onClick={() => handleNavClick(item.id)}
+                  className={`text-[13.5px] font-semibold transition-all cursor-pointer py-1.5 px-3 rounded-full ${
+                    currentTab === item.id
+                      ? "bg-[#f5e4e6] text-[#57313f]"
+                      : "text-[#594b50] hover:text-[#85465b]"
+                  }`}
+                >
+                  {item.label}
+                </button>
+              ))}
+
+              {user && user.role === "customer" && (
+                <button
+                  onClick={() => handleNavClick("dashboard")}
+                  className={`text-[13.5px] font-semibold transition-all cursor-pointer py-1.5 px-3 rounded-full ${
+                    currentTab === "dashboard"
+                      ? "bg-[#f5e4e6] text-[#57313f]"
+                      : "text-[#594b50] hover:text-[#85465b]"
+                  }`}
+                >
+                  {t("nav_dashboard")}
+                </button>
+              )}
+
+              {user && user.role === "shopowner" && (
+                <button
+                  onClick={() => handleNavClick("shop-dashboard")}
+                  className={`text-[13.5px] font-bold transition-all cursor-pointer py-1.5 px-3.5 rounded-full flex items-center gap-1.5 ${
+                    currentTab === "shop-dashboard"
+                      ? "bg-[#57313f] text-white"
+                      : "bg-[#f5e4e6] text-[#57313f] hover:bg-[#eadadd]"
+                  }`}
+                >
+                  <Shield size={14} />
+                  {t("nav_shop_dashboard")}
+                </button>
+              )}
+            </nav>
+
+            {/* Right Controls */}
+            <div className="flex items-center gap-2 sm:gap-2.5">
+              {/* Language Toggle */}
+              <div className="hidden lg:flex items-center bg-[#fbf6f2] border border-[#eadadd] rounded-full p-0.5">
+                <button
+                  onClick={() => setLang("en")}
+                  className={`px-2.5 py-1 text-[11px] font-bold rounded-full transition-colors cursor-pointer ${
+                    lang === "en" ? "bg-[#57313f] text-white" : "text-[#786b6e] hover:text-[#57313f]"
+                  }`}
+                >
+                  EN
+                </button>
+                <button
+                  onClick={() => setLang("nl")}
+                  className={`px-2.5 py-1 text-[11px] font-bold rounded-full transition-colors cursor-pointer ${
+                    lang === "nl" ? "bg-[#57313f] text-white" : "text-[#786b6e] hover:text-[#57313f]"
+                  }`}
+                >
+                  NL
+                </button>
+              </div>
+
+              {/* Shopping Cart Button */}
+              <button
+                onClick={onOpenCart}
+                className="relative w-10 h-10 flex items-center justify-center text-[#57313f] bg-white hover:bg-[#f5e4e6] border border-[#eadadd] rounded-full transition-all cursor-pointer"
+                aria-label="Shopping Cart"
+              >
+                <ShoppingBag size={18} />
+                {cartItemCount > 0 && (
+                  <span className="absolute -top-1 -right-1 flex h-5 w-5 items-center justify-center rounded-full bg-[#85465b] text-[10px] font-bold text-white ring-2 ring-[#fffdfb]">
+                    {cartItemCount}
+                  </span>
+                )}
+              </button>
+
+              {/* Profile or Auth Button */}
+              {user ? (
+                <div className="flex items-center gap-2">
+                  <div className="hidden lg:flex flex-col text-right">
+                    <span className="text-xs font-bold text-[#30272b] leading-tight">{user.name}</span>
+                    <span className="text-[10px] tracking-wider text-[#85465b] leading-none capitalize font-semibold">
+                      {user.role === "shopowner"
+                        ? lang === "nl" ? "Winkelier" : "Shop Owner"
+                        : lang === "nl" ? "Klant" : "Customer"}
+                    </span>
+                  </div>
+                  <button
+                    onClick={onLogout}
+                    className="px-3.5 py-2 text-[#57313f] hover:text-white bg-[#f5e4e6] hover:bg-[#85465b] border border-[#eadadd] rounded-full transition-all flex items-center gap-1.5 cursor-pointer text-xs font-bold"
+                    title="Logout"
+                  >
+                    <LogOut size={14} />
+                    <span className="hidden sm:inline">{t("nav_logout")}</span>
+                  </button>
+                </div>
+              ) : (
+                <button
+                  onClick={onOpenAuth}
+                  className="hidden lg:inline-flex items-center gap-2 px-5 py-2.5 bg-[#57313f] hover:bg-[#85465b] text-white font-bold rounded-full transition-all text-xs sm:text-sm cursor-pointer hover:-translate-y-0.5"
+                >
+                  <UserIcon size={15} />
+                  {t("nav_login")}
+                </button>
+              )}
+
+              {/* Mobile Menu Toggle */}
+              <button
+                onClick={() => setIsOpen(!isOpen)}
+                className="w-[42px] h-[42px] flex items-center justify-center text-[#57313f] lg:hidden bg-white border border-[#eadadd] rounded-full transition-colors cursor-pointer"
+                aria-label="Toggle Menu"
+              >
+                {isOpen ? <X size={19} /> : <Menu size={19} />}
+              </button>
             </div>
           </div>
+        </div>
 
-          {/* Desktop Navigation */}
-          <nav className="hidden md:flex items-center gap-1.5">
+        {/* Mobile Menu Panel */}
+        {isOpen && (
+          <div className="lg:hidden bg-[#fffdfb] border-t border-[#eadadd] py-4 px-5 space-y-2">
             {navItems.map((item) => (
               <button
                 key={item.id}
                 onClick={() => handleNavClick(item.id)}
-                className={`px-4 py-2.5 rounded-xl font-medium text-sm transition-all cursor-pointer ${
+                className={`w-full text-left px-4 py-2.5 rounded-full font-semibold text-sm transition-all ${
                   currentTab === item.id
-                    ? "bg-pink-50 text-pink-700 shadow-sm border-b border-pink-100"
-                    : "text-amber-900/80 hover:text-amber-950 hover:bg-amber-100/30"
+                    ? "bg-[#f5e4e6] text-[#57313f]"
+                    : "text-[#594b50] hover:bg-[#fbf6f2]"
                 }`}
               >
                 {item.label}
@@ -84,150 +225,54 @@ export default function Header({
             {user && user.role === "customer" && (
               <button
                 onClick={() => handleNavClick("dashboard")}
-                className={`px-4 py-2.5 rounded-xl font-medium text-sm transition-all cursor-pointer ${
-                  currentTab === "dashboard"
-                    ? "bg-pink-50 text-pink-700 shadow-sm"
-                    : "text-amber-900/80 hover:text-amber-950 hover:bg-amber-100/30"
-                }`}
+                className="w-full text-left px-4 py-2.5 rounded-full font-semibold text-sm text-[#594b50] hover:bg-[#fbf6f2] transition-all"
               >
-                🍰 {t("nav_dashboard")}
+                {t("nav_dashboard")}
               </button>
             )}
 
             {user && user.role === "shopowner" && (
               <button
                 onClick={() => handleNavClick("shop-dashboard")}
-                className={`px-4 py-2.5 rounded-xl font-semibold text-sm transition-all cursor-pointer flex items-center gap-1.5 ${
-                  currentTab === "shop-dashboard"
-                    ? "bg-rose-600 text-white shadow-md shadow-rose-100"
-                    : "bg-rose-50 text-rose-700 hover:bg-rose-100 border border-rose-200"
-                }`}
+                className="w-full text-left px-4 py-2.5 rounded-full font-bold text-sm bg-[#f5e4e6] text-[#57313f] transition-all"
               >
-                <Shield size={15} />
                 {t("nav_shop_dashboard")}
               </button>
             )}
-          </nav>
 
-          {/* User Controls & Language Toggle & Cart */}
-          <div className="flex items-center gap-2 sm:gap-3">
+            {!user && (
+              <button
+                onClick={() => {
+                  setIsOpen(false);
+                  onOpenAuth();
+                }}
+                className="w-full py-2.5 px-4 bg-[#57313f] text-white rounded-full text-sm font-bold"
+              >
+                {t("nav_login")}
+              </button>
+            )}
 
-            {/* Language Toggle */}
-            <div className="hidden sm:flex items-center bg-amber-50 border border-amber-200 rounded-xl overflow-hidden">
+            <div className="flex gap-2 pt-2">
               <button
                 onClick={() => setLang("en")}
-                className={`px-2.5 py-1.5 text-[11px] font-bold transition-colors cursor-pointer ${
-                  lang === "en" ? "bg-rose-600 text-white" : "text-amber-700 hover:bg-amber-100"
+                className={`flex-1 py-2 text-xs font-bold rounded-full border ${
+                  lang === "en" ? "bg-[#57313f] text-white border-[#57313f]" : "bg-[#fbf6f2] text-[#786b6e] border-[#eadadd]"
                 }`}
               >
                 EN
               </button>
               <button
                 onClick={() => setLang("nl")}
-                className={`px-2.5 py-1.5 text-[11px] font-bold transition-colors cursor-pointer ${
-                  lang === "nl" ? "bg-rose-600 text-white" : "text-amber-700 hover:bg-amber-100"
+                className={`flex-1 py-2 text-xs font-bold rounded-full border ${
+                  lang === "nl" ? "bg-[#57313f] text-white border-[#57313f]" : "bg-[#fbf6f2] text-[#786b6e] border-[#eadadd]"
                 }`}
               >
                 NL
               </button>
             </div>
-
-            {/* Shopping Cart Button */}
-            <button
-              onClick={onOpenCart}
-              className="relative p-3 text-amber-900/80 hover:text-amber-950 bg-amber-100/30 hover:bg-amber-100/60 rounded-xl transition-all cursor-pointer group"
-              aria-label="Shopping Cart"
-            >
-              <ShoppingBag size={20} className="group-hover:scale-105 transition-transform" />
-              {cartItemCount > 0 && (
-                <span className="absolute -top-1.5 -right-1.5 flex h-5 w-5 items-center justify-center rounded-full bg-rose-600 text-[10px] font-bold text-white ring-2 ring-white">
-                  {cartItemCount}
-                </span>
-              )}
-            </button>
-
-            {/* Profile or Auth Button */}
-            {user ? (
-              <div className="flex items-center gap-2">
-                <div className="hidden lg:flex flex-col text-right">
-                  <span className="text-xs font-semibold text-amber-950 leading-tight">{user.name}</span>
-                  <span className="text-[9px] font-mono tracking-wider text-pink-600 leading-none capitalize font-semibold">
-                    {user.role === "shopowner" ? "🏪 Shop Owner" : "🛍️ Customer"}
-                  </span>
-                </div>
-                <button
-                  onClick={onLogout}
-                  className="p-3 text-red-600/80 hover:text-red-700 bg-red-50 hover:bg-red-100/80 border border-red-100/50 rounded-xl transition-all flex items-center gap-1.5 cursor-pointer text-xs font-medium"
-                  title="Logout"
-                >
-                  <LogOut size={16} />
-                  <span className="hidden sm:inline">{t("nav_logout")}</span>
-                </button>
-              </div>
-            ) : (
-              <button
-                onClick={onOpenAuth}
-                className="px-4 py-2.5 sm:px-5 sm:py-3 bg-rose-700 hover:bg-rose-800 text-white font-medium rounded-xl transition-all shadow-md text-xs sm:text-sm cursor-pointer flex items-center gap-1.5 hover:scale-[1.01]"
-              >
-                <UserIcon size={16} />
-                {t("nav_login")}
-              </button>
-            )}
-
-            {/* Mobile Hamburger */}
-            <button
-              onClick={() => setIsOpen(!isOpen)}
-              className="p-2.5 text-amber-950 md:hidden bg-amber-100/30 hover:bg-amber-100/60 rounded-xl transition-colors cursor-pointer"
-            >
-              {isOpen ? <X size={20} /> : <Menu size={20} />}
-            </button>
           </div>
-
-        </div>
-      </div>
-
-      {/* Mobile Menu Panel */}
-      {isOpen && (
-        <div className="md:hidden bg-white border-t border-pink-100 py-4 px-4 space-y-2 animate-in slide-in-from-top-4 duration-150">
-          {navItems.map((item) => (
-            <button
-              key={item.id}
-              onClick={() => handleNavClick(item.id)}
-              className={`w-full text-left px-4 py-3 rounded-xl font-medium text-sm transition-all ${
-                currentTab === item.id
-                  ? "bg-pink-50 text-pink-700 font-semibold"
-                  : "text-amber-900 hover:bg-amber-100/30"
-              }`}
-            >
-              {item.label}
-            </button>
-          ))}
-
-          {user && user.role === "customer" && (
-            <button
-              onClick={() => handleNavClick("dashboard")}
-              className="w-full text-left px-4 py-3 rounded-xl font-medium text-sm text-amber-900 hover:bg-amber-100/30 transition-all"
-            >
-              🍰 {t("nav_dashboard")}
-            </button>
-          )}
-
-          {user && user.role === "shopowner" && (
-            <button
-              onClick={() => handleNavClick("shop-dashboard")}
-              className="w-full text-left px-4 py-3 rounded-xl font-bold text-sm bg-rose-100 text-rose-800 transition-all"
-            >
-              🏪 {t("nav_shop_dashboard")}
-            </button>
-          )}
-
-          {/* Mobile Language Toggle */}
-          <div className="flex gap-2 px-2 pt-2">
-            <button onClick={() => setLang("en")} className={`flex-1 py-2 text-xs font-bold rounded-xl ${lang === "en" ? "bg-rose-600 text-white" : "bg-amber-100 text-amber-800"}`}>EN</button>
-            <button onClick={() => setLang("nl")} className={`flex-1 py-2 text-xs font-bold rounded-xl ${lang === "nl" ? "bg-rose-600 text-white" : "bg-amber-100 text-amber-800"}`}>NL</button>
-          </div>
-        </div>
-      )}
-    </header>
+        )}
+      </header>
+    </div>
   );
 }

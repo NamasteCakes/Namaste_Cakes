@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from "react";
-import { ShieldAlert, BarChart3, Cake, Palette, Tag, Settings, Users, Plus, Edit2, Trash2, Check, RefreshCw, X, AlertCircle, MessageSquare, Star } from "lucide-react";
+import { ShieldAlert, BarChart3, Cake, Palette, Tag, Settings, Users, Plus, Edit2, Trash2, Check, RefreshCw, X, AlertCircle, MessageSquare, Star, Calendar } from "lucide-react";
 import { Product, Coupon, User, CustomCakeOptions, HomepageContent, RestockRequest, OrderStatus } from "../types";
+import { ImageUploadField } from "./ImageUploadField";
 
 interface AdminDashboardProps {
   products: Product[];
@@ -29,7 +30,7 @@ export default function AdminDashboard({
   homepageContent,
   onRefreshHomepage,
 }: AdminDashboardProps) {
-  const [activeTab, setActiveTab] = useState<"analytics" | "products" | "customizer" | "coupons" | "homepage" | "users" | "reviews">("analytics");
+  const [activeTab, setActiveTab] = useState<"analytics" | "products" | "customizer" | "coupons" | "homepage" | "users" | "reviews" | "holidays">("analytics");
   const [analytics, setAnalytics] = useState<AnalyticsData | null>(null);
   const [users, setUsers] = useState<User[]>([]);
   const [restockRequests, setRestockRequests] = useState<RestockRequest[]>([]);
@@ -39,13 +40,16 @@ export default function AdminDashboard({
   const [editingProduct, setEditingProduct] = useState<Product | null>(null);
   const [isAddingProduct, setIsAddingProduct] = useState(false);
   const [prodName, setProdName] = useState("");
+  const [prodNameNl, setProdNameNl] = useState("");
   const [prodDesc, setProdDesc] = useState("");
+  const [prodDescNl, setProdDescNl] = useState("");
   const [prodPrice, setProdPrice] = useState(30.0);
   const [prodImage, setProdImage] = useState("");
   const [prodCategory, setProdCategory] = useState("Signature");
   const [prodFlavors, setProdFlavors] = useState("Vanilla Bean, Chocolate, Red Velvet");
   const [prodSizes, setProdSizes] = useState("6 inch (serves 8-10), 8 inch (serves 12-16)");
   const [prodAllergens, setProdAllergens] = useState("Wheat/Gluten, Dairy, Eggs");
+  const [prodAvailable, setProdAvailable] = useState(true);
 
   // Coupons form states
   const [coupons, setCoupons] = useState<Coupon[]>([]);
@@ -182,13 +186,16 @@ export default function AdminDashboard({
 
     const payload = {
       name: prodName,
+      name_nl: prodNameNl.trim() || undefined,
       description: prodDesc,
+      description_nl: prodDescNl.trim() || undefined,
       price: Number(prodPrice),
       image: prodImage || "https://images.unsplash.com/photo-1578985545062-69928b1d9587?auto=format&fit=crop&w=800&q=80",
       category: prodCategory,
       flavors: prodFlavors.split(",").map(f => f.trim()).filter(Boolean),
       sizes: prodSizes.split(",").map(s => s.trim()).filter(Boolean),
       allergens: prodAllergens.split(",").map(a => a.trim()).filter(Boolean),
+      available: prodAvailable,
     };
 
     try {
@@ -221,12 +228,33 @@ export default function AdminDashboard({
       
       // Reset forms
       setProdName("");
+      setProdNameNl("");
       setProdDesc("");
+      setProdDescNl("");
       setProdPrice(30.0);
       setProdImage("");
       setProdFlavors("Vanilla Bean, Chocolate, Red Velvet");
+      setProdAvailable(true);
     } catch (err: any) {
       alert(err.message);
+    }
+  };
+
+  const handleToggleAvailability = async (productId: string, currentAvailable: boolean) => {
+    try {
+      const token = localStorage.getItem("sweet_delight_token");
+      const res = await fetch(`/api/products/${productId}`, {
+        method: "PUT",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({ available: !currentAvailable }),
+      });
+      if (!res.ok) throw new Error("Failed to update stock status");
+      onRefreshProducts();
+    } catch (err: any) {
+      alert("Error updating availability: " + err.message);
     }
   };
 
@@ -234,13 +262,16 @@ export default function AdminDashboard({
     setEditingProduct(p);
     setIsAddingProduct(true);
     setProdName(p.name);
+    setProdNameNl(p.name_nl || "");
     setProdDesc(p.description);
+    setProdDescNl(p.description_nl || "");
     setProdPrice(p.price);
     setProdImage(p.image);
     setProdCategory(p.category);
     setProdFlavors(p.flavors.join(", "));
     setProdSizes(p.sizes.join(", "));
     setProdAllergens(p.allergens.join(", "));
+    setProdAvailable(p.available !== false);
   };
 
   const handleDeleteProduct = async (id: string) => {
@@ -431,13 +462,14 @@ export default function AdminDashboard({
           { id: "homepage", label: "Homepage CMS", icon: Settings },
           { id: "users", label: "Staff & Users", icon: Users },
           { id: "reviews", label: "Moderate Reviews", icon: MessageSquare },
+          { id: "holidays", label: "Netherlands Holidays", icon: Calendar },
         ].map((rail) => {
           const Icon = rail.icon;
           return (
             <button
               key={rail.id}
               onClick={() => setActiveTab(rail.id as any)}
-              className={`flex-1 py-2.5 px-4 rounded-lg text-xs font-semibold cursor-pointer transition-colors flex items-center justify-center gap-2 ${
+              className={`shrink-0 py-2.5 px-4 rounded-lg text-xs font-semibold cursor-pointer transition-colors flex items-center justify-center gap-2 ${
                 activeTab === rail.id
                   ? "bg-purple-600 text-white shadow-sm"
                   : "text-purple-950/80 hover:bg-purple-100/30 hover:text-purple-950"
@@ -585,7 +617,9 @@ export default function AdminDashboard({
                 setEditingProduct(null);
                 setIsAddingProduct(true);
                 setProdName("");
+      setProdNameNl("");
                 setProdDesc("");
+      setProdDescNl("");
                 setProdPrice(35.00);
                 setProdImage("");
               }}
@@ -605,6 +639,7 @@ export default function AdminDashboard({
                       <th className="px-4 py-3">Cake Item</th>
                       <th className="px-4 py-3">Category</th>
                       <th className="px-4 py-3">Base Price</th>
+                      <th className="px-4 py-3">Stock Status</th>
                       <th className="px-4 py-3">Allergens</th>
                       <th className="px-4 py-3">Actions</th>
                     </tr>
@@ -624,7 +659,22 @@ export default function AdminDashboard({
                         <td className="px-4 py-4">
                           <span className="bg-pink-50 text-pink-700 px-2 py-0.5 rounded-full font-semibold">{p.category}</span>
                         </td>
-                        <td className="px-4 py-4 font-bold text-amber-950">${p.price.toFixed(2)}</td>
+                        <td className="px-4 py-4 font-bold text-amber-950">€{p.price.toFixed(2)}</td>
+                        <td className="px-4 py-4">
+                          <button
+                            type="button"
+                            onClick={() => handleToggleAvailability(p.id, p.available)}
+                            className={`px-2.5 py-1 rounded-full text-[11px] font-bold transition-all flex items-center gap-1.5 cursor-pointer shadow-2xs ${
+                              p.available !== false
+                                ? "bg-emerald-50 text-emerald-700 border border-emerald-300 hover:bg-emerald-100"
+                                : "bg-rose-50 text-rose-700 border border-rose-300 hover:bg-rose-100"
+                            }`}
+                            title="Click to toggle In Stock / Sold Out"
+                          >
+                            <span className={`w-2 h-2 rounded-full ${p.available !== false ? "bg-emerald-500" : "bg-rose-500"}`} />
+                            {p.available !== false ? "In Stock" : "Sold Out (Red Banner)"}
+                          </button>
+                        </td>
                         <td className="px-4 py-4 text-amber-900/60">{p.allergens.join(", ") || "None"}</td>
                         <td className="px-4 py-4">
                           <div className="flex gap-2">
@@ -667,7 +717,7 @@ export default function AdminDashboard({
                 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div>
-                    <label className="block text-amber-900/60 font-semibold mb-1">Cake Product Name</label>
+                    <label className="block text-amber-900/60 font-semibold mb-1">Cake Product Name (English / Default)</label>
                     <input
                       type="text"
                       required
@@ -678,6 +728,14 @@ export default function AdminDashboard({
                     />
                   </div>
                   <div>
+                    <label className="block text-amber-900/60 font-semibold mb-1">Cake Product Name (Dutch / Nederlands - Optional)</label>
+                    <input
+                      type="text"
+                      value={prodNameNl}
+                      onChange={(e) => setProdNameNl(e.target.value)}
+                      placeholder="bijv. Klassieke Red Velvet Taart"
+                      className="w-full px-3 py-2.5 bg-amber-50/20 border border-amber-200 focus:border-pink-300 rounded-xl text-amber-950 font-semibold mb-3"
+                    />
                     <label className="block text-amber-900/60 font-semibold mb-1">Category Group</label>
                     <select
                       value={prodCategory}
@@ -685,7 +743,7 @@ export default function AdminDashboard({
                       className="w-full bg-amber-50/20 border border-amber-200 py-2.5 px-3 rounded-xl font-semibold"
                     >
                       <option value="Signature">Signature</option>
-                      <option value="Wedding">Wedding</option>
+                      <option value="Celebration">Celebration</option>
                       <option value="Birthday">Birthday</option>
                       <option value="Vegan & Gluten-Free">Vegan & Gluten-Free</option>
                       <option value="Cupcakes">Cupcakes</option>
@@ -694,13 +752,21 @@ export default function AdminDashboard({
                 </div>
 
                 <div>
-                  <label className="block text-amber-900/60 font-semibold mb-1">Product Description</label>
+                  <label className="block text-amber-900/60 font-semibold mb-1">Product Description (English / Default)</label>
                   <textarea
                     required
                     value={prodDesc}
                     onChange={(e) => setProdDesc(e.target.value)}
                     rows={2}
                     placeholder="Describe the layers, sponge moisture, and frosting ingredients..."
+                    className="w-full px-3 py-2 bg-amber-50/20 border border-amber-200 focus:border-pink-300 rounded-xl text-amber-950 mb-3"
+                  />
+                  <label className="block text-amber-900/60 font-semibold mb-1">Product Description (Dutch / Nederlands - Optional)</label>
+                  <textarea
+                    value={prodDescNl}
+                    onChange={(e) => setProdDescNl(e.target.value)}
+                    rows={2}
+                    placeholder="Beschrijf de lagen, biscuit en glazuur..."
                     className="w-full px-3 py-2 bg-amber-50/20 border border-amber-200 focus:border-pink-300 rounded-xl text-amber-950"
                   />
                 </div>
@@ -717,13 +783,11 @@ export default function AdminDashboard({
                     />
                   </div>
                   <div>
-                    <label className="block text-amber-900/60 font-semibold mb-1">High-Quality Product Image URL</label>
-                    <input
-                      type="text"
+                    <ImageUploadField
+                      label="Product Image (Desktop Upload or URL)"
                       value={prodImage}
-                      onChange={(e) => setProdImage(e.target.value)}
-                      placeholder="https://images.unsplash.com/photo-..."
-                      className="w-full px-3 py-2.5 bg-amber-50/20 border border-amber-200 focus:border-pink-300 rounded-xl text-amber-950"
+                      onChange={setProdImage}
+                      folder="products"
                     />
                   </div>
                 </div>
@@ -755,6 +819,33 @@ export default function AdminDashboard({
                       onChange={(e) => setProdAllergens(e.target.value)}
                       className="w-full px-3 py-2 bg-amber-50/20 border border-amber-200 focus:border-pink-300 rounded-xl text-amber-950"
                     />
+                  </div>
+                </div>
+
+                {/* Stock Status Selection */}
+                <div className="p-3 bg-amber-50/60 border border-amber-200 rounded-xl">
+                  <label className="block text-amber-900 font-bold mb-2 text-xs">Stock Status (Row 14: Enable Sold Out / Out of Stock)</label>
+                  <div className="flex flex-wrap items-center gap-4">
+                    <label className="flex items-center gap-2 cursor-pointer bg-white px-3 py-1.5 rounded-lg border border-amber-200">
+                      <input
+                        type="radio"
+                        name="stockStatus"
+                        checked={prodAvailable === true}
+                        onChange={() => setProdAvailable(true)}
+                        className="text-emerald-600 focus:ring-emerald-500"
+                      />
+                      <span className="font-bold text-emerald-800 text-xs">✅ In Stock (Available for ordering)</span>
+                    </label>
+                    <label className="flex items-center gap-2 cursor-pointer bg-white px-3 py-1.5 rounded-lg border border-rose-200">
+                      <input
+                        type="radio"
+                        name="stockStatus"
+                        checked={prodAvailable === false}
+                        onChange={() => setProdAvailable(false)}
+                        className="text-rose-600 focus:ring-rose-500"
+                      />
+                      <span className="font-bold text-rose-700 text-xs">🚫 Sold Out / Out of Stock (Shows Red Corner Banner)</span>
+                    </label>
                   </div>
                 </div>
 
@@ -1012,13 +1103,11 @@ export default function AdminDashboard({
             </div>
 
             <div>
-              <label className="block text-amber-900/60 font-semibold mb-1">Hero Banner Graphic URL</label>
-              <input
-                type="text"
-                required
+              <ImageUploadField
+                label="Hero Banner Graphic (Desktop Upload or URL)"
                 value={homeImage}
-                onChange={(e) => setHomeImage(e.target.value)}
-                className="w-full px-3 py-2.5 bg-amber-50/20 border border-amber-200 rounded-xl text-amber-950"
+                onChange={setHomeImage}
+                folder="homepage"
               />
             </div>
 
@@ -1245,6 +1334,65 @@ export default function AdminDashboard({
                 )}
               </tbody>
             </table>
+          </div>
+        </div>
+      )}
+
+      {activeTab === "holidays" && (
+        <div className="bg-white border border-amber-100 rounded-3xl p-5 sm:p-6 shadow-sm space-y-6">
+          <div className="flex justify-between items-start flex-wrap gap-4 border-b border-amber-100 pb-4">
+            <div>
+              <span className="text-xs font-mono font-bold text-amber-700 uppercase tracking-wider">🇳🇱 Official Calendar Config</span>
+              <h3 className="font-serif font-bold text-xl text-amber-950 mt-1">Netherlands Public & Festival Holidays</h3>
+              <p className="text-xs text-amber-900/60 mt-1">
+                Integrated Dutch national holidays & festive pre-order windows for Namaste Cake bakery.
+              </p>
+            </div>
+            <div className="px-3.5 py-2 bg-amber-100/70 border border-amber-200 rounded-xl text-xs text-amber-900 font-semibold flex items-center gap-2">
+              <ShieldAlert className="w-4 h-4 text-amber-700" />
+              <span>Holiday Delete Function Disabled (Protected National Calendar)</span>
+            </div>
+          </div>
+
+          <div className="p-4 bg-purple-50 border border-purple-200 rounded-2xl text-xs text-purple-900 flex items-start gap-3">
+            <span className="text-lg">🇳🇱</span>
+            <div>
+              <strong className="block font-serif font-bold text-sm text-purple-950">Netherlands Protected Holidays Included:</strong>
+              <p className="mt-0.5 text-purple-900/80">
+                King's Day (Koningsdag), Liberation Day (Bevrijdingsdag), Easter (Pasen), Ascension Day (Hemelvaartsdag), Pentecost (Pinksteren), Christmas & Boxing Day (Eerste & Tweede Kerstdag), and New Year's Day (Nieuwjaarsdag).
+              </p>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {[
+              { name: "Nieuwjaarsdag (New Year's Day)", date: "January 1", type: "National Holiday", active: true },
+              { name: "Goede Vrijdag (Good Friday)", date: "April (Variable)", type: "National Observance", active: true },
+              { name: "Pasen (Easter Sunday & Monday)", date: "April (Variable)", type: "National Holiday", active: true },
+              { name: "Koningsdag (King's Day)", date: "April 27", type: "Grand Festival", active: true },
+              { name: "Bevrijdingsdag (Liberation Day)", date: "May 5", type: "National Holiday", active: true },
+              { name: "Hemelvaartsdag (Ascension Day)", date: "May (Variable)", type: "National Holiday", active: true },
+              { name: "Pinksteren (Pentecost)", date: "June (Variable)", type: "National Holiday", active: true },
+              { name: "Eerste & Tweede Kerstdag (Christmas)", date: "December 25 - 26", type: "Grand Festival", active: true },
+            ].map((hol, i) => (
+              <div key={i} className="p-4 border border-amber-100 bg-amber-50/30 rounded-2xl flex items-center justify-between shadow-xs">
+                <div>
+                  <div className="flex items-center gap-2">
+                    <span className="text-sm font-bold text-amber-950">{hol.name}</span>
+                    <span className="text-[10px] bg-purple-100 text-purple-800 font-bold px-2 py-0.5 rounded-full uppercase">
+                      {hol.type}
+                    </span>
+                  </div>
+                  <span className="text-xs text-amber-900/60 font-medium block mt-1">📅 Date: {hol.date}</span>
+                </div>
+                <div className="flex items-center gap-2">
+                  <span className="px-2.5 py-1 bg-emerald-100 text-emerald-800 text-[10px] font-bold rounded-full">
+                    ✅ Active
+                  </span>
+                  <span className="text-[10px] text-gray-400 font-mono italic">Delete Protected</span>
+                </div>
+              </div>
+            ))}
           </div>
         </div>
       )}

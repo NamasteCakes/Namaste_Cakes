@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import { Award, Gift, Copy, Check, Users, ShieldCheck } from "lucide-react";
 import { User } from "../types";
+import { useLanguage } from "../context/LanguageContext";
 
 interface LoyaltyReferralBannerProps {
   user?: User | null;
@@ -20,6 +21,7 @@ export const LoyaltyReferralBanner: React.FC<LoyaltyReferralBannerProps> = ({
   loyaltyStatus,
   onClaimReferral,
 }) => {
+  const { t } = useLanguage();
   const [copied, setCopied] = useState(false);
   const [inputCode, setInputCode] = useState("");
   const [claimMsg, setClaimMsg] = useState<{ type: "success" | "error"; text: string } | null>(null);
@@ -47,13 +49,13 @@ export const LoyaltyReferralBanner: React.FC<LoyaltyReferralBannerProps> = ({
     try {
       const success = await onClaimReferral(inputCode.trim());
       if (success) {
-        setClaimMsg({ type: "success", text: "🎉 Referral code verified! 10% discount applied to your order." });
+        setClaimMsg({ type: "success", text: t("referral_success") });
         setInputCode("");
       } else {
-        setClaimMsg({ type: "error", text: "Invalid referral code. Please check and try again." });
+        setClaimMsg({ type: "error", text: t("referral_invalid") });
       }
     } catch {
-      setClaimMsg({ type: "error", text: "Failed to verify referral code." });
+      setClaimMsg({ type: "error", text: t("referral_failed") });
     } finally {
       setClaiming(false);
     }
@@ -68,16 +70,16 @@ export const LoyaltyReferralBanner: React.FC<LoyaltyReferralBannerProps> = ({
             <span className="p-2 bg-amber-100 text-amber-800 rounded-xl">
               <Award className="w-5 h-5" />
             </span>
-            <h3 className="font-bold text-gray-900 text-lg">Sweet Loyalty Rewards</h3>
+            <h3 className="font-bold text-gray-900 text-lg">{t("loyalty_title")}</h3>
           </div>
           <p className="text-xs text-gray-600 mb-3">
-            Earn rewards on your <strong>4th, 7th, and 10th orders</strong> based on your order history!
+            {t("loyalty_desc")}
           </p>
 
           <div className="space-y-2">
             <div className="flex justify-between text-xs font-semibold text-gray-700">
-              <span>Current Progress: {orderCount} Orders Placed</span>
-              <span className="text-amber-700 font-bold">Goal: {nextMilestone}th Order ({rewardText})</span>
+              <span>{t("loyalty_progress")} {orderCount} {t("loyalty_orders_placed")}</span>
+              <span className="text-amber-700 font-bold">{t("loyalty_goal")} {nextMilestone} ({rewardText})</span>
             </div>
             {/* Progress Bar */}
             <div className="w-full h-3 bg-gray-100 rounded-full overflow-hidden border border-gray-200">
@@ -87,9 +89,9 @@ export const LoyaltyReferralBanner: React.FC<LoyaltyReferralBannerProps> = ({
               ></div>
             </div>
             <div className="flex justify-between text-[11px] text-gray-500 pt-1">
-              <span>4th Order: 10% OFF</span>
-              <span>7th Order: 15% OFF</span>
-              <span>10th Order: Free 1lb Cake</span>
+              <span>{t("loyalty_tier_4")}</span>
+              <span>{t("loyalty_tier_7")}</span>
+              <span>{t("loyalty_tier_10")}</span>
             </div>
           </div>
         </div>
@@ -98,10 +100,10 @@ export const LoyaltyReferralBanner: React.FC<LoyaltyReferralBannerProps> = ({
         <div className="bg-amber-50/70 border border-amber-200 rounded-xl p-4">
           <div className="flex items-center gap-2 mb-2">
             <Users className="w-5 h-5 text-amber-700" />
-            <h4 className="font-bold text-gray-900 text-sm">Refer a Friend & Earn €5 Each</h4>
+            <h4 className="font-bold text-gray-900 text-sm">{t("referral_title")}</h4>
           </div>
           <p className="text-xs text-gray-600 mb-3">
-            Share your unique referral code. When a friend uses it, both of you get 10% OFF!
+            {t("referral_desc")}
           </p>
 
           <div className="flex items-center gap-2 mb-3">
@@ -110,10 +112,10 @@ export const LoyaltyReferralBanner: React.FC<LoyaltyReferralBannerProps> = ({
             </div>
             <button
               onClick={handleCopyCode}
-              className="px-3 py-1.5 bg-amber-600 hover:bg-amber-700 text-white rounded-lg text-xs font-semibold flex items-center gap-1 transition"
+              className="px-3 py-1.5 bg-amber-600 hover:bg-amber-700 text-white rounded-lg text-xs font-semibold flex items-center gap-1 transition cursor-pointer"
             >
               {copied ? <Check className="w-4 h-4 text-green-200" /> : <Copy className="w-4 h-4" />}
-              {copied ? "Copied!" : "Copy"}
+              {copied ? t("referral_copied") : t("referral_copy")}
             </button>
           </div>
 
@@ -121,7 +123,7 @@ export const LoyaltyReferralBanner: React.FC<LoyaltyReferralBannerProps> = ({
           <form onSubmit={handleClaim} className="flex gap-2">
             <input
               type="text"
-              placeholder="Have a friend's code?"
+              placeholder={t("referral_placeholder")}
               value={inputCode}
               onChange={(e) => setInputCode(e.target.value)}
               className="flex-1 text-xs px-3 py-1.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-amber-500 focus:outline-none"
@@ -129,9 +131,9 @@ export const LoyaltyReferralBanner: React.FC<LoyaltyReferralBannerProps> = ({
             <button
               type="submit"
               disabled={claiming}
-              className="px-3 py-1.5 bg-gray-900 hover:bg-gray-800 text-white rounded-lg text-xs font-medium transition"
+              className="px-3 py-1.5 bg-gray-900 hover:bg-gray-800 text-white rounded-lg text-xs font-medium transition cursor-pointer"
             >
-              {claiming ? "Verifying..." : "Apply Code"}
+              {claiming ? t("referral_verifying") : t("referral_apply")}
             </button>
           </form>
 

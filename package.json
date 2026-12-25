@@ -16,14 +16,17 @@
     "@types/cors": "^2.8.19",
     "@types/leaflet": "^1.9.22",
     "@vitejs/plugin-react": "^5.0.4",
+    "cloudinary": "^2.12.0",
     "cors": "^2.8.6",
     "dotenv": "^17.2.3",
     "express": "^4.21.2",
     "leaflet": "^1.9.4",
     "lucide-react": "^0.546.0",
+    "mongodb": "^7.10.1",
     "motion": "^12.23.24",
     "react": "^19.0.1",
     "react-dom": "^19.0.1",
+    "resend": "^6.51.2",
     "vite": "^6.2.3"
   },
   "devDependencies": {

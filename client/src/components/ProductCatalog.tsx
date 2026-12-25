@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import { Search, SlidersHorizontal, Star, MessageSquare, Plus, Check, Eye, AlertTriangle, X, Heart } from "lucide-react";
 import { Product, User, Review } from "../types";
+import { useLanguage } from "../context/LanguageContext";
 
 interface ProductCatalogProps {
   products: Product[];
@@ -11,6 +12,7 @@ interface ProductCatalogProps {
 }
 
 export default function ProductCatalog({ products, onAddToCart, user, onRefreshProducts, onToggleWishlist }: ProductCatalogProps) {
+  const { lang } = useLanguage();
   const [selectedCategory, setSelectedCategory] = useState("All");
   const [searchQuery, setSearchQuery] = useState("");
   const [sortOption, setSortOption] = useState("popularity");
@@ -25,7 +27,7 @@ export default function ProductCatalog({ products, onAddToCart, user, onRefreshP
   const [reviewSuccess, setReviewSuccess] = useState("");
   const [isAdded, setIsAdded] = useState(false);
 
-  const categories = ["All", "Signature", "Wedding", "Birthday", "Vegan & Gluten-Free", "Cupcakes"];
+  const categories = ["All", "Signature", "Celebration", "Birthday", "Vegan & Gluten-Free", "Cupcakes"];
 
   // Filter products
   const filteredProducts = products.filter((p) => {
@@ -58,7 +60,7 @@ export default function ProductCatalog({ products, onAddToCart, user, onRefreshP
     let finalPrice = product.price;
     if (selectedSize.includes("8 inch")) finalPrice += 10;
     if (selectedSize.includes("10 inch")) finalPrice += 20;
-    if (selectedSize.includes("serves 60-80")) finalPrice += 120; // Grand wedding
+    if (selectedSize.includes("serves 60-80")) finalPrice += 120; // Grand celebration
 
     const cartItem = {
       id: product.id + "-" + selectedSize.replace(/\s+/g, ""),
@@ -122,44 +124,18 @@ export default function ProductCatalog({ products, onAddToCart, user, onRefreshP
   return (
     <div className="space-y-6">
       
-      {/* Category filters list */}
-      <div className="flex gap-2 overflow-x-auto pb-2 scrollbar-none whitespace-nowrap">
-        {categories.map((cat) => (
-          <button
-            key={cat}
-            onClick={() => setSelectedCategory(cat)}
-            className={`px-5 py-2.5 rounded-full text-xs sm:text-sm font-semibold transition-all border cursor-pointer ${
-              selectedCategory === cat
-                ? "bg-pink-600 text-white border-pink-600 shadow-md shadow-pink-100"
-                : "bg-white text-amber-950 border-amber-100 hover:bg-amber-50"
-            }`}
-          >
-            {cat}
-          </button>
-        ))}
-      </div>
-
-      {/* Search & Sort Panel */}
-      <div className="flex flex-col sm:flex-row gap-4 items-center justify-between bg-white border border-amber-100 p-4 rounded-2xl shadow-sm">
-        <div className="relative w-full sm:max-w-md">
-          <span className="absolute inset-y-0 left-3 flex items-center text-amber-900/40">
-            <Search size={16} />
-          </span>
-          <input
-            type="text"
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Search our gourmet bakes (chocolate, red velvet...)"
-            className="w-full pl-9 pr-4 py-2 text-xs sm:text-sm bg-amber-50/20 border border-amber-200 focus:border-pink-300 focus:outline-none focus:ring-1 focus:ring-pink-300 rounded-xl text-amber-950"
-          />
+      {/* Sort Bar */}
+      <div className="flex justify-between items-center gap-2">
+        <div className="flex items-center gap-2.5 text-[#85465b] text-[11px] font-extrabold tracking-[0.19em] uppercase">
+          <span className="w-7 h-px bg-[#d99aaa]" />
+          {lang === "nl" ? "Onze Collectie" : "Our Collection"}
         </div>
-
-        <div className="flex gap-2 w-full sm:w-auto items-center shrink-0">
-          <SlidersHorizontal size={14} className="text-amber-900/60" />
+        <div className="flex items-center gap-2">
+          <SlidersHorizontal size={14} className="text-[#786b6e]" />
           <select
             value={sortOption}
             onChange={(e) => setSortOption(e.target.value)}
-            className="w-full sm:w-auto bg-amber-50/20 border border-amber-200 py-1.5 px-3 rounded-xl text-xs sm:text-sm text-amber-950 font-medium focus:outline-none"
+            className="bg-white border border-[#eadadd] py-1.5 px-3.5 rounded-full text-xs text-[#57313f] font-bold focus:outline-none focus:border-[#d99aaa]"
           >
             <option value="popularity">Sort: Popularity</option>
             <option value="rating">Sort: Customer Rating</option>
@@ -171,28 +147,28 @@ export default function ProductCatalog({ products, onAddToCart, user, onRefreshP
 
       {/* Grid of Products */}
       {sortedProducts.length === 0 ? (
-        <div className="text-center py-16 bg-white border border-amber-100 rounded-3xl p-6">
+        <div className="text-center py-16 bg-white border border-[#eadadd] rounded-[20px] p-6">
           <span className="text-3xl">🧁</span>
-          <h3 className="font-serif text-lg font-semibold text-amber-950 mt-2">No cakes found</h3>
-          <p className="text-xs sm:text-sm text-amber-900/60 mt-1">We couldn't find any cakes matching your query. Try a different filter or search term!</p>
+          <h3 className="font-serif text-xl font-medium text-[#57313f] mt-2">No cakes found</h3>
+          <p className="text-xs sm:text-sm text-[#786b6e] mt-1">We couldn't find any cakes matching your query. Try a different filter or search term!</p>
         </div>
       ) : (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
           {sortedProducts.map((product) => (
             <div
               key={product.id}
-              className="group bg-white border border-amber-100/80 rounded-3xl shadow-sm hover:shadow-md transition-all overflow-hidden flex flex-col h-full hover:scale-[1.01]"
+              className="group bg-white border border-[#eadadd] rounded-[17px] shadow-[0_9px_28px_rgba(79,43,56,0.05)] hover:shadow-[0_18px_55px_rgba(79,43,56,0.09)] hover:-translate-y-1 transition-all duration-250 overflow-hidden flex flex-col h-full"
             >
               
               {/* Product Image */}
-              <div className="relative aspect-video w-full overflow-hidden bg-amber-100/20">
+              <div className="relative aspect-video w-full overflow-hidden bg-[#f4eeee]">
                 <img
                   src={product.image}
                   alt={product.name}
                   loading="lazy"
                   className="object-cover w-full h-full group-hover:scale-105 transition-transform duration-300"
                 />
-                <span className="absolute top-3 left-3 bg-amber-50/95 text-amber-950 px-2.5 py-1 text-[10px] font-mono tracking-wider uppercase font-semibold rounded-full border border-amber-100">
+                <span className="absolute top-3 left-3 bg-[#fffdfb]/95 text-[#57313f] px-3 py-1 text-[10px] tracking-[0.08em] uppercase font-bold rounded-full border border-[#eadadd]">
                   {product.category}
                 </span>
 
@@ -201,44 +177,44 @@ export default function ProductCatalog({ products, onAddToCart, user, onRefreshP
                     e.stopPropagation();
                     onToggleWishlist(product.id);
                   }}
-                  className="absolute top-3 right-3 p-1.5 bg-white/95 hover:bg-white text-pink-600 hover:text-pink-700 rounded-full border border-pink-100 shadow-xs transition-all cursor-pointer hover:scale-110 z-10"
+                  className="absolute top-3 right-3 p-1.5 bg-[#fffdfb]/95 hover:bg-[#f5e4e6] text-[#85465b] rounded-full border border-[#eadadd] transition-all cursor-pointer hover:scale-110 z-10"
                   title={user?.wishlist?.includes(product.id) ? "Remove from Wishlist" : "Add to Wishlist"}
                 >
                   <Heart
-                    size={16}
-                    className={user?.wishlist?.includes(product.id) ? "fill-pink-600 text-pink-600" : "text-pink-600"}
+                    size={15}
+                    className={user?.wishlist?.includes(product.id) ? "fill-[#85465b] text-[#85465b]" : "text-[#85465b]"}
                   />
                 </button>
               </div>
 
               {/* Card Contents */}
               <div className="p-5 flex-1 flex flex-col space-y-2">
-                <h3 className="font-serif font-bold text-base sm:text-lg text-amber-950 leading-tight group-hover:text-pink-600 transition-colors">
+                <h3 className="font-serif font-medium text-lg text-[#57313f] leading-tight group-hover:text-[#85465b] transition-colors">
                   {product.name}
                 </h3>
 
                 {/* Average star rating */}
                 <div className="flex items-center gap-1.5 pt-0.5">
-                  <div className="flex text-yellow-500">
+                  <div className="flex text-[#85465b]">
                     {Array.from({ length: 5 }).map((_, i) => {
                       const roundedRating = Math.round(product.rating || 5);
                       return (
                         <Star
                           key={i}
                           size={11}
-                          className={i < roundedRating ? "fill-current text-yellow-500" : "text-amber-200"}
+                          className={i < roundedRating ? "fill-current text-[#85465b]" : "text-[#eadadd]"}
                         />
                       );
                     })}
                   </div>
-                  <span className="text-[11px] text-amber-950 font-bold font-mono">
+                  <span className="text-[11px] text-[#57313f] font-bold font-mono">
                     {product.rating?.toFixed(1) || "5.0"}
                   </span>
-                  <span className="text-[10px] text-amber-900/50">
+                  <span className="text-[10px] text-[#786b6e]">
                     ({product.reviews?.filter(r => r.approved).length || 0})
                   </span>
                 </div>
-                <p className="text-xs sm:text-sm text-amber-900/70 leading-relaxed flex-1 line-clamp-2">
+                <p className="text-xs sm:text-sm text-[#786b6e] leading-relaxed flex-1 line-clamp-2">
                   {product.description}
                 </p>
                 
@@ -246,7 +222,7 @@ export default function ProductCatalog({ products, onAddToCart, user, onRefreshP
                 {product.allergens?.length > 0 && (
                   <div className="flex flex-wrap gap-1 pt-1">
                     {product.allergens.map((allergen, idx) => (
-                      <span key={idx} className="text-[9px] font-semibold text-amber-900/50 bg-amber-100/50 px-2 py-0.5 rounded-full">
+                      <span key={idx} className="text-[9px] font-semibold text-[#786b6e] bg-[#fbf6f2] border border-[#eadadd] px-2 py-0.5 rounded-full">
                         {allergen}
                       </span>
                     ))}
@@ -254,15 +230,15 @@ export default function ProductCatalog({ products, onAddToCart, user, onRefreshP
                 )}
 
                 {/* Pricing & Add block */}
-                <div className="flex items-center justify-between pt-3 border-t border-amber-50">
+                <div className="flex items-center justify-between pt-3 border-t border-[#eadadd]/60">
                   <div>
-                    <span className="text-[10px] text-amber-900/50 block">Base Price</span>
-                    <span className="text-xl font-serif font-bold text-pink-600">${product.price.toFixed(2)}</span>
+                    <span className="text-[10px] text-[#786b6e] block">Base Price</span>
+                    <span className="text-xl font-serif font-bold text-[#57313f]">€{product.price.toFixed(2)}</span>
                   </div>
                   <div className="flex gap-1.5">
                     <button
                       onClick={() => handleOpenProduct(product)}
-                      className="p-2.5 bg-amber-50 hover:bg-amber-100 text-amber-950 border border-amber-200 rounded-xl transition-all cursor-pointer"
+                      className="p-2.5 bg-[#fbf6f2] hover:bg-[#f5e4e6] text-[#57313f] border border-[#eadadd] rounded-full transition-all cursor-pointer"
                       title="View Details"
                     >
                       <Eye size={16} />
@@ -271,7 +247,7 @@ export default function ProductCatalog({ products, onAddToCart, user, onRefreshP
                       onClick={() => {
                         handleOpenProduct(product);
                       }}
-                      className="px-4 py-2 bg-pink-600 hover:bg-pink-700 text-white font-semibold text-xs rounded-xl transition-all flex items-center gap-1.5 cursor-pointer hover:scale-[1.02]"
+                      className="px-4 py-2 bg-[#57313f] hover:bg-[#85465b] text-white font-bold text-xs rounded-full transition-all flex items-center gap-1.5 cursor-pointer hover:-translate-y-0.5"
                     >
                       <Plus size={14} />
                       Configure
@@ -288,13 +264,13 @@ export default function ProductCatalog({ products, onAddToCart, user, onRefreshP
 
       {/* Product Details & Sizing Dialog Modal */}
       {selectedProduct && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
-          <div className="relative w-full max-w-3xl h-[90vh] md:h-auto md:max-h-[90vh] overflow-y-auto bg-amber-50 border-2 border-amber-100 rounded-3xl shadow-2xl p-6 md:p-8 animate-in fade-in zoom-in-95">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#1f1318]/80 backdrop-blur-sm">
+          <div className="relative w-full max-w-3xl h-[90vh] md:h-auto md:max-h-[90vh] overflow-y-auto bg-[#fbf6f2] border border-[#eadadd] rounded-[20px] shadow-2xl p-6 md:p-8 animate-in fade-in zoom-in-95">
             
             {/* Close */}
             <button
               onClick={() => setSelectedProduct(null)}
-              className="absolute top-4 right-4 p-2 text-amber-900/60 hover:text-amber-950 hover:bg-amber-100 rounded-full transition-colors"
+              className="absolute top-4 right-4 p-2 text-[#57313f] hover:bg-[#f5e4e6] bg-white border border-[#eadadd] rounded-full transition-colors cursor-pointer"
             >
               <X size={20} />
             </button>
@@ -303,7 +279,7 @@ export default function ProductCatalog({ products, onAddToCart, user, onRefreshP
               
               {/* Product Image and description */}
               <div className="space-y-4">
-                <div className="aspect-video w-full rounded-2xl overflow-hidden bg-amber-100 border border-amber-200">
+                <div className="aspect-video w-full rounded-[17px] overflow-hidden bg-[#f4eeee] border border-[#eadadd]">
                   <img
                     src={selectedProduct.image}
                     alt={selectedProduct.name}
@@ -311,14 +287,14 @@ export default function ProductCatalog({ products, onAddToCart, user, onRefreshP
                   />
                 </div>
                 <div>
-                  <span className="text-xs font-semibold text-pink-600 tracking-wide font-mono uppercase bg-pink-50 px-2.5 py-1 rounded-full">{selectedProduct.category}</span>
-                  <h2 className="text-2xl font-serif font-bold text-amber-950 mt-2">{selectedProduct.name}</h2>
-                  <p className="text-xs sm:text-sm text-amber-900/80 leading-relaxed mt-2">{selectedProduct.description}</p>
+                  <span className="text-[11px] font-bold text-[#85465b] tracking-[0.12em] uppercase bg-[#f5e4e6] px-3 py-1 rounded-full">{selectedProduct.category}</span>
+                  <h2 className="text-2xl font-serif font-medium text-[#57313f] mt-2.5">{selectedProduct.name}</h2>
+                  <p className="text-xs sm:text-sm text-[#786b6e] leading-relaxed mt-2">{selectedProduct.description}</p>
                 </div>
 
                 {selectedProduct.allergens?.length > 0 && (
-                  <div className="p-3.5 bg-yellow-50 border border-yellow-200 rounded-2xl flex items-start gap-2 text-xs text-yellow-900">
-                    <AlertTriangle size={16} className="text-yellow-600 shrink-0 mt-0.5" />
+                  <div className="p-3.5 bg-white border border-[#eadadd] rounded-2xl flex items-start gap-2 text-xs text-[#57313f]">
+                    <AlertTriangle size={16} className="text-[#85465b] shrink-0 mt-0.5" />
                     <div>
                       <strong>Allergen Warning:</strong> This product contains: {selectedProduct.allergens.join(", ")}. Prepared in a bakery that handles nuts, dairy, and wheat.
                     </div>
@@ -330,21 +306,21 @@ export default function ProductCatalog({ products, onAddToCart, user, onRefreshP
               <div className="space-y-6">
                 
                 {/* Configuration options */}
-                <div className="space-y-4 bg-white border border-amber-100 rounded-2xl p-5 shadow-sm">
-                  <h4 className="font-serif font-semibold text-amber-950">Specify Size & Flavor</h4>
+                <div className="space-y-4 bg-white border border-[#eadadd] rounded-[17px] p-5 shadow-xs">
+                  <h4 className="font-serif font-medium text-lg text-[#57313f]">Specify Size & Flavor</h4>
                   
                   {/* Sizing choosing */}
                   {selectedProduct.sizes?.length > 0 && (
                     <div>
-                      <label className="block text-xs font-semibold text-amber-900/60 mb-1">Occasion Size (Adjusts pricing)</label>
+                      <label className="block text-xs font-bold text-[#57313f] mb-1">Occasion Size (Adjusts pricing)</label>
                       <select
                         value={selectedSize}
                         onChange={(e) => setSelectedSize(e.target.value)}
-                        className="w-full bg-amber-50/30 border border-amber-200 py-2.5 px-3 rounded-xl text-xs sm:text-sm text-amber-950 font-medium focus:outline-none focus:ring-1 focus:ring-pink-300"
+                        className="w-full bg-[#fffdfc] border border-[#e6d7da] py-2.5 px-3 rounded-[10px] text-xs sm:text-sm text-[#30272b] font-medium focus:outline-none focus:border-[#d99aaa] focus:ring-2 focus:ring-[#f5e4e6]"
                       >
                         {selectedProduct.sizes.map((sz, idx) => (
                           <option key={sz} value={sz}>
-                            {sz} {idx === 1 ? "(+$10)" : idx === 2 ? "(+$20)" : ""}
+                            {sz} {idx === 1 ? "(+€10)" : idx === 2 ? "(+€20)" : ""}
                           </option>
                         ))}
                       </select>
@@ -354,11 +330,11 @@ export default function ProductCatalog({ products, onAddToCart, user, onRefreshP
                   {/* Flavor choosing */}
                   {selectedProduct.flavors?.length > 0 && (
                     <div>
-                      <label className="block text-xs font-semibold text-amber-900/60 mb-1">Standard Cake Sponge Flavor</label>
+                      <label className="block text-xs font-bold text-[#57313f] mb-1">Standard Cake Sponge Flavor</label>
                       <select
                         value={selectedFlavor}
                         onChange={(e) => setSelectedFlavor(e.target.value)}
-                        className="w-full bg-amber-50/30 border border-amber-200 py-2.5 px-3 rounded-xl text-xs sm:text-sm text-amber-950 font-medium focus:outline-none focus:ring-1 focus:ring-pink-300"
+                        className="w-full bg-[#fffdfc] border border-[#e6d7da] py-2.5 px-3 rounded-[10px] text-xs sm:text-sm text-[#30272b] font-medium focus:outline-none focus:border-[#d99aaa] focus:ring-2 focus:ring-[#f5e4e6]"
                       >
                         {selectedProduct.flavors.map((fl) => (
                           <option key={fl} value={fl}>{fl}</option>
@@ -368,15 +344,15 @@ export default function ProductCatalog({ products, onAddToCart, user, onRefreshP
                   )}
 
                   {isAdded && (
-                    <div className="p-2.5 bg-green-50 border border-green-200 rounded-xl text-center text-green-800 text-xs font-bold animate-pulse">
-                      🎉 Added to your Cart successfully!
+                    <div className="p-2.5 bg-[#dfe8df] border border-[#b7ccb8] rounded-full text-center text-[#354c39] text-xs font-bold">
+                      Added to your Cart successfully!
                     </div>
                   )}
 
                   <div className="flex gap-2">
                     <button
                       onClick={() => handleAddToCart(selectedProduct)}
-                      className="flex-1 py-3 bg-pink-600 hover:bg-pink-700 text-white font-bold text-xs sm:text-sm rounded-xl transition-all cursor-pointer shadow-sm"
+                      className="flex-1 py-3 bg-[#57313f] hover:bg-[#85465b] text-white font-bold text-xs sm:text-sm rounded-full transition-all cursor-pointer"
                     >
                       Add Standard Cake to Cart
                     </button>

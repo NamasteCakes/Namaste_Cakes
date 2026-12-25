@@ -1,5 +1,6 @@
 import React from "react";
-import { Filter, Zap, Heart, Shield, Search, RotateCcw } from "lucide-react";
+import { Search, Shield, Heart, RotateCcw } from "lucide-react";
+import { useLanguage } from "../context/LanguageContext";
 
 export interface FilterState {
   category: string;
@@ -25,140 +26,88 @@ export const MultiFilterCatalog: React.FC<MultiFilterCatalogProps> = ({
   onFilterChange,
   onResetFilters,
 }) => {
-  const recipients = ["All", "For Him", "For Her", "For Kids", "For Parents"];
-  const occasions = ["All", "Birthday", "Wedding", "Anniversary", "Father's Day", "Teej", "Dashain", "Christmas"];
+  const { lang } = useLanguage();
+  const isNl = lang === "nl";
 
-  const activeCount =
-    (filterState.category !== "All" ? 1 : 0) +
-    (filterState.isEggless ? 1 : 0) +
-    (filterState.isSugarless ? 1 : 0) +
-    (filterState.isExpress2Hour ? 1 : 0) +
-    (filterState.recipient !== "All" ? 1 : 0) +
-    (filterState.occasion !== "All" ? 1 : 0) +
-    (filterState.searchQuery ? 1 : 0);
+  const getCategoryLabel = (cat: string) => {
+    if (!isNl) return cat;
+    if (cat === "All") return "Alle Taarten";
+    if (cat.includes("Bento")) return "Bento Taarten";
+    if (cat === "Celebration") return "Feesttaarten";
+    if (cat === "Birthday") return "Verjaardagstaarten";
+    if (cat === "Signature") return "Signature Taarten";
+    if (cat.includes("Vegan")) return "Vegan & Glutenvrij";
+    return cat;
+  };
+
+  const hasActiveFilter =
+    filterState.category !== "All" ||
+    filterState.isEggless ||
+    filterState.isSugarless ||
+    Boolean(filterState.searchQuery);
 
   return (
-    <div className="bg-white border border-gray-200 rounded-2xl p-4 sm:p-5 mb-8 shadow-sm">
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-4 border-b border-gray-100">
-        <div className="flex items-center gap-2">
-          <Filter className="w-5 h-5 text-amber-600" />
-          <h3 className="font-bold text-gray-900 text-base sm:text-lg">
-            Smart Multi-Facet Catalog Filters
-          </h3>
-          {activeCount > 0 && (
-            <span className="bg-amber-500 text-white text-xs font-bold px-2 py-0.5 rounded-full">
-              {activeCount} Active
-            </span>
-          )}
-        </div>
-
-        {/* Search Bar */}
-        <div className="flex items-center gap-2">
-          <div className="relative flex-1 md:w-64">
-            <Search className="w-4 h-4 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2" />
-            <input
-              type="text"
-              placeholder="Search flavors, cakes..."
-              value={filterState.searchQuery}
-              onChange={(e) => onFilterChange({ searchQuery: e.target.value })}
-              className="w-full text-xs pl-9 pr-3 py-2 border border-gray-300 rounded-xl focus:ring-2 focus:ring-amber-500 focus:outline-none"
-            />
-          </div>
-          {activeCount > 0 && (
-            <button
-              onClick={onResetFilters}
-              className="px-3 py-2 text-xs font-semibold text-gray-600 hover:text-amber-800 bg-gray-100 hover:bg-amber-100 rounded-xl flex items-center gap-1 transition"
-            >
-              <RotateCcw className="w-3.5 h-3.5" /> Reset
-            </button>
-          )}
-        </div>
+    <div className="bg-white border border-[#eadadd] rounded-full px-3.5 py-2 mb-6 shadow-[0_9px_28px_rgba(79,43,56,0.04)] flex flex-wrap md:flex-nowrap items-center gap-2">
+      {/* Compact Search */}
+      <div className="relative flex-1 min-w-[160px]">
+        <Search className="w-3.5 h-3.5 text-[#786b6e] absolute left-3 top-1/2 -translate-y-1/2" />
+        <input
+          type="text"
+          placeholder={isNl ? "Zoek smaken, taarten..." : "Search flavors, cakes..."}
+          value={filterState.searchQuery}
+          onChange={(e) => onFilterChange({ searchQuery: e.target.value })}
+          className="w-full text-xs pl-8 pr-3 py-1.5 border border-[#eadadd] rounded-full focus:border-[#d99aaa] focus:ring-2 focus:ring-[#f5e4e6] focus:outline-none bg-[#fffdfc] text-[#30272b]"
+        />
       </div>
 
-      {/* Toggles & Badges */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 pt-4">
-        {/* Quick Dietary Toggles */}
-        <div>
-          <label className="text-xs font-bold text-gray-700 block mb-2">
-            🌱 Dietary Restrictions
-          </label>
-          <div className="flex flex-wrap gap-2">
-            <button
-              onClick={() => onFilterChange({ isEggless: !filterState.isEggless })}
-              className={`px-3 py-1.5 rounded-xl text-xs font-semibold border transition-all flex items-center gap-1.5 ${
-                filterState.isEggless
-                  ? "bg-emerald-600 text-white border-emerald-600 shadow-sm"
-                  : "bg-emerald-50 text-emerald-800 border-emerald-200 hover:bg-emerald-100"
-              }`}
-            >
-              <Shield className="w-3.5 h-3.5" /> Eggless
-            </button>
-            <button
-              onClick={() => onFilterChange({ isSugarless: !filterState.isSugarless })}
-              className={`px-3 py-1.5 rounded-xl text-xs font-semibold border transition-all flex items-center gap-1.5 ${
-                filterState.isSugarless
-                  ? "bg-purple-600 text-white border-purple-600 shadow-sm"
-                  : "bg-purple-50 text-purple-800 border-purple-200 hover:bg-purple-100"
-              }`}
-            >
-              <Heart className="w-3.5 h-3.5" /> Sugar-Free
-            </button>
-          </div>
-        </div>
+      {/* Category 1-line Select */}
+      <select
+        value={filterState.category}
+        onChange={(e) => onFilterChange({ category: e.target.value })}
+        className="text-xs px-3.5 py-1.5 border border-[#eadadd] rounded-full focus:border-[#d99aaa] focus:ring-2 focus:ring-[#f5e4e6] focus:outline-none bg-[#fbf6f2] font-bold text-[#57313f] cursor-pointer"
+        aria-label={isNl ? "Categorie" : "Category"}
+      >
+        {categories.map((cat) => (
+          <option key={cat} value={cat}>
+            {getCategoryLabel(cat)}
+          </option>
+        ))}
+      </select>
 
-        {/* Express Delivery Badge */}
-        <div>
-          <label className="text-xs font-bold text-gray-700 block mb-2">
-            ⚡ Delivery Speed
-          </label>
-          <button
-            onClick={() => onFilterChange({ isExpress2Hour: !filterState.isExpress2Hour })}
-            className={`w-full px-3 py-1.5 rounded-xl text-xs font-semibold border transition-all flex items-center justify-center gap-1.5 ${
-              filterState.isExpress2Hour
-                ? "bg-amber-500 text-white border-amber-500 shadow-sm"
-                : "bg-amber-50 text-amber-900 border-amber-200 hover:bg-amber-100"
-            }`}
-          >
-            <Zap className="w-3.5 h-3.5 fill-amber-300" /> 2-Hour Express Delivery
-          </button>
-        </div>
+      {/* Compact Dietary Pills */}
+      <button
+        type="button"
+        onClick={() => onFilterChange({ isEggless: !filterState.isEggless })}
+        className={`px-3.5 py-1.5 rounded-full text-xs font-bold border transition-all flex items-center gap-1 cursor-pointer shrink-0 ${
+          filterState.isEggless
+            ? "bg-[#57313f] text-white border-[#57313f]"
+            : "bg-white text-[#786b6e] border-[#eadadd] hover:bg-[#57313f] hover:text-white hover:border-[#57313f]"
+        }`}
+      >
+        <Shield className="w-3 h-3" /> {isNl ? "Eivrij" : "Eggless"}
+      </button>
 
-        {/* Recipient Filter */}
-        <div>
-          <label className="text-xs font-bold text-gray-700 block mb-2">
-            🎁 Gift For
-          </label>
-          <select
-            value={filterState.recipient}
-            onChange={(e) => onFilterChange({ recipient: e.target.value })}
-            className="w-full text-xs px-3 py-1.5 border border-gray-300 rounded-xl focus:ring-2 focus:ring-amber-500 focus:outline-none bg-white font-medium"
-          >
-            {recipients.map((r) => (
-              <option key={r} value={r}>
-                {r === "All" ? "Everyone / All Recipients" : r}
-              </option>
-            ))}
-          </select>
-        </div>
+      <button
+        type="button"
+        onClick={() => onFilterChange({ isSugarless: !filterState.isSugarless })}
+        className={`px-3.5 py-1.5 rounded-full text-xs font-bold border transition-all flex items-center gap-1 cursor-pointer shrink-0 ${
+          filterState.isSugarless
+            ? "bg-[#85465b] text-white border-[#85465b]"
+            : "bg-white text-[#786b6e] border-[#eadadd] hover:bg-[#85465b] hover:text-white hover:border-[#85465b]"
+        }`}
+      >
+        <Heart className="w-3 h-3" /> {isNl ? "Suikervrij" : "Sugar-Free"}
+      </button>
 
-        {/* Occasion Filter */}
-        <div>
-          <label className="text-xs font-bold text-gray-700 block mb-2">
-            🥳 Occasion & Event
-          </label>
-          <select
-            value={filterState.occasion}
-            onChange={(e) => onFilterChange({ occasion: e.target.value })}
-            className="w-full text-xs px-3 py-1.5 border border-gray-300 rounded-xl focus:ring-2 focus:ring-amber-500 focus:outline-none bg-white font-medium"
-          >
-            {occasions.map((o) => (
-              <option key={o} value={o}>
-                {o === "All" ? "All Celebrations" : o}
-              </option>
-            ))}
-          </select>
-        </div>
-      </div>
+      {hasActiveFilter && (
+        <button
+          type="button"
+          onClick={onResetFilters}
+          className="px-3 py-1.5 text-xs font-bold text-[#57313f] bg-[#f5e4e6] hover:bg-[#eadadd] rounded-full flex items-center gap-1 transition cursor-pointer shrink-0"
+        >
+          <RotateCcw className="w-3 h-3" /> {isNl ? "Reset" : "Reset"}
+        </button>
+      )}
     </div>
   );
 };

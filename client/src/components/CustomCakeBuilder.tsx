@@ -30,6 +30,13 @@ export default function CustomCakeBuilder({ customOptions, onAddToCart }: Custom
     }
   }, [customOptions]);
 
+  // Enforce 1 Tier limit for Heart and Square shapes
+  useEffect(() => {
+    if ((shape === "Heart" || shape === "Square") && tiers > 1) {
+      setTiers(1);
+    }
+  }, [shape]);
+
   // Pricing calculations
   const calculatePriceBreakdown = () => {
     const spongeObj = customOptions.flavors.find((f) => f.name === flavor) || { price: 20 };
@@ -276,7 +283,7 @@ export default function CustomCakeBuilder({ customOptions, onAddToCart }: Custom
           <div>
             <span className="text-xs font-bold text-pink-600 uppercase font-mono tracking-wider">Step 1</span>
             <h3 className="font-serif font-semibold text-lg text-amber-950 mt-0.5">Select Cake Shape</h3>
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mt-3">
+            <div className="grid grid-cols-3 gap-3 mt-3">
               {customOptions.shapes.map((s) => (
                 <button
                   key={s}
@@ -287,31 +294,60 @@ export default function CustomCakeBuilder({ customOptions, onAddToCart }: Custom
                       : "border-amber-100 bg-amber-50/20 text-amber-900 hover:bg-amber-100/30"
                   }`}
                 >
-                  {s}
+                  <span className="block font-bold">{s}</span>
+                  <span className="block text-[10px] opacity-75 mt-0.5">
+                    {s === "Round" ? "1, 2 or 3 Tiers" : "1 Tier Only"}
+                  </span>
                 </button>
               ))}
             </div>
           </div>
 
-          {/* Step 2: Tiers */}
+          {/* Step 2: Tiers & Servings */}
           <div>
-            <span className="text-xs font-bold text-pink-600 uppercase font-mono tracking-wider">Step 2</span>
-            <h3 className="font-serif font-semibold text-lg text-amber-950 mt-0.5">Select Number of Tiers</h3>
-            <div className="grid grid-cols-3 gap-3 mt-3">
-              {customOptions.tiers.map((t) => (
-                <button
-                  key={t.count}
-                  onClick={() => setTiers(t.count)}
-                  className={`py-3 px-2 rounded-xl text-xs sm:text-sm border-2 font-semibold transition-all flex flex-col items-center justify-center cursor-pointer ${
-                    tiers === t.count
-                      ? "border-pink-600 bg-pink-50 text-pink-700 shadow-sm"
-                      : "border-amber-100 bg-amber-50/20 text-amber-900 hover:bg-amber-100/30"
-                  }`}
-                >
-                  <span className="text-base font-bold">{t.count} Tier{t.count > 1 ? "s" : ""}</span>
-                  <span className="text-[10px] text-amber-900/50 mt-0.5">x{t.multiplier} multiplier</span>
-                </button>
-              ))}
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-bold text-pink-600 uppercase font-mono tracking-wider">Step 2</span>
+              {(shape === "Heart" || shape === "Square") && (
+                <span className="text-[11px] font-semibold text-amber-800 bg-amber-100 px-2 py-0.5 rounded-full">
+                  ⚠️ Heart & Square shapes are available in 1 Tier only
+                </span>
+              )}
+            </div>
+            <h3 className="font-serif font-semibold text-lg text-amber-950 mt-0.5">Select Tiers & Guest Servings</h3>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mt-3">
+              {customOptions.tiers.map((t) => {
+                const isRestricted = (shape === "Heart" || shape === "Square") && t.count > 1;
+                const isSelected = tiers === t.count;
+                
+                let guestText = "Small: 15-18 guests | Large: 30-35 guests";
+                if (t.count === 2) guestText = "2 Tier: 50-55 guests";
+                if (t.count === 3) guestText = "3 Tier: 75-80 guests";
+
+                return (
+                  <button
+                    key={t.count}
+                    disabled={isRestricted}
+                    onClick={() => setTiers(t.count)}
+                    className={`py-3 px-3 rounded-xl border-2 text-left transition-all flex flex-col justify-between ${
+                      isRestricted
+                        ? "opacity-40 bg-gray-100 border-gray-200 cursor-not-allowed text-gray-400"
+                        : isSelected
+                        ? "border-pink-600 bg-pink-50 text-pink-700 shadow-sm cursor-pointer"
+                        : "border-amber-100 bg-amber-50/20 text-amber-900 hover:bg-amber-100/30 cursor-pointer"
+                    }`}
+                  >
+                    <div className="flex items-center justify-between w-full">
+                      <span className="text-sm font-bold">{t.count} Tier{t.count > 1 ? "s" : ""}</span>
+                      <span className="text-[10px] font-mono bg-white/80 px-1.5 py-0.5 rounded text-amber-900 font-semibold border border-amber-200">
+                        x{t.multiplier}
+                      </span>
+                    </div>
+                    <span className="text-[11px] mt-2 font-medium opacity-90">
+                      {isRestricted ? "N/A for " + shape : guestText}
+                    </span>
+                  </button>
+                );
+              })}
             </div>
           </div>
 
@@ -467,7 +503,7 @@ export default function CustomCakeBuilder({ customOptions, onAddToCart }: Custom
                 <strong className="block text-sm text-pink-700 font-serif font-semibold flex items-center gap-1">
                   <PhoneCall size={14} /> Request Callback & Design Consultation
                 </strong>
-                Check this box if your design is highly complex or for weddings. One of our master decorators will call you within 24 hours to review drawings, custom shapes, and flavor samplers.
+                Check this box if your design is highly complex or for a grand celebration. One of our master decorators will call you within 24 hours to review drawings, custom shapes, and flavor samplers.
               </label>
             </div>
 

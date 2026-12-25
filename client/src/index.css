@@ -1,1 +1,82 @@
 @import "tailwindcss";
+
+@theme {
+  --color-plum: #57313f;
+  --color-berry: #85465b;
+  --color-rose: #d99aaa;
+  --color-pink-soft: #f5e4e6;
+  --color-cream: #fbf6f2;
+  --color-paper: #fffdfb;
+  --color-ink: #30272b;
+  --color-muted: #786b6e;
+  --color-line: #eadadd;
+  --color-sage: #dfe8df;
+  --font-serif: Georgia, "Times New Roman", serif;
+  --font-sans: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+
+:root {
+  --plum: #57313f;
+  --berry: #85465b;
+  --rose: #d99aaa;
+  --pink: #f5e4e6;
+  --cream: #fbf6f2;
+  --paper: #fffdfb;
+  --ink: #30272b;
+  --muted: #786b6e;
+  --line: #eadadd;
+  --sage: #dfe8df;
+  --shadow: 0 18px 55px rgba(79, 43, 56, 0.09);
+}
+
+.site-container {
+  width: min(2000px, calc(100% - 2rem));
+  margin-inline: auto;
+}
+
+@media (min-width:1000px) {
+  .site-container {
+    width: min(1440px, calc(100% - 4rem));
+  }
+}
+
+html {
+  scroll-behavior: smooth;
+  scroll-padding-top: 90px;
+}
+
+body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font: 16px/1.65 Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  min-height: 100%;
+  -webkit-font-smoothing: antialiased;
+}
+
+button, a {
+  -webkit-tap-highlight-color: transparent;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *, *::before, *::after {
+    transition: none !important;
+  }
+}
+
+
+button, a {
+  -webkit-tap-highlight-color: transparent;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *, *::before, *::after {
+    transition: none !important;
+  }
+}

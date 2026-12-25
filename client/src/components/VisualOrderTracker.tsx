@@ -1,6 +1,7 @@
 import React from "react";
 import { CheckCircle2, Clock, ChefHat, Sparkles, Truck, PackageCheck } from "lucide-react";
 import { OrderStepStatus } from "../types";
+import { useLanguage } from "../context/LanguageContext";
 
 interface VisualOrderTrackerProps {
   orderId: string;
@@ -13,13 +14,16 @@ export const VisualOrderTracker: React.FC<VisualOrderTrackerProps> = ({
   currentStep = "Received",
   deliveryDateTime,
 }) => {
+  const { t, lang } = useLanguage();
+  const isNl = lang === "nl";
+
   const steps: { key: OrderStepStatus; label: string; icon: React.ReactNode }[] = [
-    { key: "Received", label: "Order Received", icon: <Clock className="w-4 h-4" /> },
-    { key: "Baking", label: "Oven Baking", icon: <ChefHat className="w-4 h-4" /> },
-    { key: "Decorating", label: "Artisan Decorating", icon: <Sparkles className="w-4 h-4" /> },
-    { key: "Quality Check", label: "Quality Inspected", icon: <PackageCheck className="w-4 h-4" /> },
-    { key: "Out for Delivery", label: "Out for Delivery", icon: <Truck className="w-4 h-4" /> },
-    { key: "Delivered", label: "Delivered & Enjoyed", icon: <CheckCircle2 className="w-4 h-4" /> },
+    { key: "Received", label: isNl ? "Bestelling Ontvangen" : "Order Received", icon: <Clock className="w-4 h-4" /> },
+    { key: "Baking", label: isNl ? "In de Oven" : "Oven Baking", icon: <ChefHat className="w-4 h-4" /> },
+    { key: "Decorating", label: isNl ? "Ambachtelijk Versieren" : "Artisan Decorating", icon: <Sparkles className="w-4 h-4" /> },
+    { key: "Quality Check", label: isNl ? "Kwaliteitscontrole" : "Quality Inspected", icon: <PackageCheck className="w-4 h-4" /> },
+    { key: "Out for Delivery", label: isNl ? "Klaar voor Afhalen" : "Out for Delivery", icon: <Truck className="w-4 h-4" /> },
+    { key: "Delivered", label: isNl ? "Afgehaald & Genoten" : "Delivered & Enjoyed", icon: <CheckCircle2 className="w-4 h-4" /> },
   ];
 
   const getStepIndex = (stepKey: OrderStepStatus) => {
@@ -34,15 +38,15 @@ export const VisualOrderTracker: React.FC<VisualOrderTrackerProps> = ({
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-4 border-b border-gray-100 mb-6">
         <div>
           <span className="text-[10px] font-bold uppercase tracking-wider text-amber-600 bg-amber-50 px-2.5 py-1 rounded-full border border-amber-200">
-            Real-Time Visual Order Tracker
+            {t("tracker_badge")}
           </span>
           <h3 className="font-bold text-gray-900 text-base sm:text-lg mt-1">
-            Order #{orderId} Status Timeline
+            {isNl ? `Bestelling #${orderId} ${t("tracker_timeline_title")}` : `Order #${orderId} ${t("tracker_timeline_title")}`}
           </h3>
         </div>
         {deliveryDateTime && (
           <div className="text-left sm:text-right">
-            <span className="text-xs text-gray-500 block">Target Scheduled Time</span>
+            <span className="text-xs text-gray-500 block">{t("tracker_target_time")}</span>
             <span className="text-xs font-bold text-amber-800">{deliveryDateTime}</span>
           </div>
         )}
@@ -78,7 +82,7 @@ export const VisualOrderTracker: React.FC<VisualOrderTrackerProps> = ({
               </div>
               <span className="font-bold text-xs line-clamp-1">{s.label}</span>
               <span className="text-[10px] text-gray-500">
-                {isDone ? "Done" : isCurrent ? "In Progress" : "Queued"}
+                {isDone ? t("tracker_done") : isCurrent ? t("tracker_in_progress") : t("tracker_queued")}
               </span>
             </div>
           );

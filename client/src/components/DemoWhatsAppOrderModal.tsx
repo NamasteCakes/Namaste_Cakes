@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import { MessageSquare, ExternalLink, X, Check, Info, Settings } from "lucide-react";
 import { OrderItem, AddonGiftItem } from "../types";
+import { useLanguage } from "../context/LanguageContext";
 
 interface DemoWhatsAppOrderModalProps {
   isOpen: boolean;
@@ -31,6 +32,8 @@ export const DemoWhatsAppOrderModal: React.FC<DemoWhatsAppOrderModalProps> = ({
   customerPhone = "+31 6 12345678",
   notes = "",
 }) => {
+  const { t, lang } = useLanguage();
+  const isNl = lang === "nl";
   const [copied, setCopied] = useState(false);
   const [enabledForClients, setEnabledForClients] = useState(true);
   const whatsappNumber = "+31600000000"; // Shop Official WhatsApp Business Number
@@ -42,10 +45,10 @@ export const DemoWhatsAppOrderModal: React.FC<DemoWhatsAppOrderModalProps> = ({
     .map(
       (item, idx) =>
         `${idx + 1}. *${item.name}* (x${item.quantity}) - €${(item.price * item.quantity).toFixed(2)}${
-          item.flavor ? `\n   • Flavor: ${item.flavor}` : ""
-        }${item.size ? `\n   • Size: ${item.size}` : ""}${
+          item.flavor ? `\n   • ${isNl ? "Smaak" : "Flavor"}: ${item.flavor}` : ""
+        }${item.size ? `\n   • ${isNl ? "Formaat" : "Size"}: ${item.size}` : ""}${
           item.isCustom && item.customSpecs
-            ? `\n   • Custom Specs: ${item.customSpecs.shape}, ${item.customSpecs.tiers} Tiers, "${item.customSpecs.message}"`
+            ? `\n   • ${isNl ? "Maatwerk" : "Custom Specs"}: ${item.customSpecs.shape}, ${item.customSpecs.tiers} Tiers, "${item.customSpecs.message}"`
             : ""
         }`
     )
@@ -53,19 +56,19 @@ export const DemoWhatsAppOrderModal: React.FC<DemoWhatsAppOrderModalProps> = ({
 
   const addonsText =
     selectedAddons.length > 0
-      ? "\n\n🎁 *Add-on Celebration Gifts:*\n" +
+      ? `\n\n🎁 *${isNl ? "Cadeaus & Toevoegingen" : "Add-on Celebration Gifts"}:*\n` +
         selectedAddons.map((a) => `   • ${a.name} (€${a.price.toFixed(2)})`).join("\n")
       : "";
 
-  const fullPayload = `🎂 *NAMASTE CAKE — NEW ORDER DEMO* 🎂\n\n👤 *Customer:* ${customerName}\n📞 *Phone:* ${customerPhone}\n🚚 *Order Type:* ${
-    deliveryType === "delivery" ? "Local Delivery" : "Store Pickup"
-  }\n📅 *Date & Time:* ${deliveryDateTime || "As scheduled"}\n${
+  const fullPayload = `🎂 *NAMASTE CAKE — ${isNl ? "NIEUWE BESTELLING" : "NEW ORDER DEMO"}* 🎂\n\n👤 *${isNl ? "Klant" : "Customer"}:* ${customerName}\n📞 *${isNl ? "Telefoon" : "Phone"}:* ${customerPhone}\n🚚 *${isNl ? "Type" : "Order Type"}:* ${
+    deliveryType === "delivery" ? (isNl ? "Bezorging" : "Local Delivery") : (isNl ? "Afhalen in Winkel" : "Store Pickup")
+  }\n📅 *${isNl ? "Datum & Tijd" : "Date & Time"}:* ${deliveryDateTime || (isNl ? "Zoals gepland" : "As scheduled")}\n${
     deliveryType === "delivery"
-      ? `📍 *Delivery Address:* ${deliveryAddress || "Not specified"}`
-      : `🏪 *Pickup Outlet:* ${pickupOutlet || "Amsterdam Outlet"}`
-  }\n\n🛒 *Order Items:*\n${itemsText}${addonsText}\n\n💰 *Total Estimated Price:* €${totalPrice.toFixed(
+      ? `📍 *${isNl ? "Bezorgadres" : "Delivery Address"}:* ${deliveryAddress || (isNl ? "Niet opgegeven" : "Not specified")}`
+      : `🏪 *${isNl ? "Afhaallocatie" : "Pickup Outlet"}:* ${pickupOutlet || "Amsterdam Outlet"}`
+  }\n\n🛒 *${isNl ? "Bestelde Artikelen" : "Order Items"}:*\n${itemsText}${addonsText}\n\n💰 *${isNl ? "Totaalbedrag" : "Total Estimated Price"}:* €${totalPrice.toFixed(
     2
-  )}\n${notes ? `📝 *Special Notes:* ${notes}\n` : ""}\nThank you for baking with Namaste Cake!`;
+  )}\n${notes ? `📝 *${isNl ? "Notitie" : "Special Notes"}:* ${notes}\n` : ""}\n${isNl ? "Bedankt voor uw bestelling bij Namaste Cake!" : "Thank you for baking with Namaste Cake!"}`;
 
   const whatsappUrl = `https://wa.me/${whatsappNumber.replace(/[^0-9]/g, "")}?text=${encodeURIComponent(
     fullPayload
@@ -88,9 +91,9 @@ export const DemoWhatsAppOrderModal: React.FC<DemoWhatsAppOrderModalProps> = ({
             </div>
             <div>
               <span className="text-[10px] font-bold uppercase tracking-wider bg-emerald-800/80 px-2 py-0.5 rounded-full">
-                Client Preview & Demo Feature
+                {t("wa_modal_badge")}
               </span>
-              <h3 className="font-bold text-lg">WhatsApp Order Generator</h3>
+              <h3 className="font-bold text-lg">{t("wa_modal_title")}</h3>
             </div>
           </div>
           <button
@@ -106,21 +109,24 @@ export const DemoWhatsAppOrderModal: React.FC<DemoWhatsAppOrderModalProps> = ({
           <div className="bg-emerald-50 border border-emerald-200 rounded-xl p-3.5 flex items-start gap-3">
             <Info className="w-5 h-5 text-emerald-700 shrink-0 mt-0.5" />
             <p className="text-xs text-emerald-900 leading-relaxed">
-              This demo feature formats the complete customer cart into a structured WhatsApp order payload.
-              Clicking below will pre-fill this summary directly in WhatsApp Web or Mobile App for instant order confirmation.
+              {isNl
+                ? "Deze demofunctie zet de volledige winkelwagen om in een gestructureerd WhatsApp-bestelbericht. Klik hieronder om dit direct te openen in WhatsApp Web of op uw telefoon."
+                : "This demo feature formats the complete customer cart into a structured WhatsApp order payload. Clicking below will pre-fill this summary directly in WhatsApp Web or Mobile App for instant order confirmation."}
             </p>
           </div>
 
           {/* Code Payload Box */}
           <div>
             <div className="flex items-center justify-between mb-1.5">
-              <label className="text-xs font-bold text-gray-700">Pre-Formatted Message Payload</label>
+              <label className="text-xs font-bold text-gray-700">
+                {isNl ? "Geformatteerd Bestelbericht" : "Pre-Formatted Message Payload"}
+              </label>
               <button
                 onClick={handleCopy}
                 className="text-xs text-emerald-700 hover:text-emerald-900 font-semibold flex items-center gap-1"
               >
                 {copied ? <Check className="w-3.5 h-3.5" /> : null}
-                {copied ? "Copied!" : "Copy Payload"}
+                {copied ? t("wa_modal_copied") : t("wa_modal_copy")}
               </button>
             </div>
             <pre className="bg-gray-900 text-emerald-400 p-4 rounded-xl text-xs font-mono whitespace-pre-wrap max-h-48 overflow-y-auto border border-gray-800 leading-relaxed">
@@ -134,10 +140,12 @@ export const DemoWhatsAppOrderModal: React.FC<DemoWhatsAppOrderModalProps> = ({
               <Settings className="w-4 h-4 text-gray-600" />
               <div>
                 <span className="font-bold text-xs text-gray-900 block">
-                  Enable Direct WhatsApp Checkout
+                  {isNl ? "Direct Bestellen via WhatsApp Inschakelen" : "Enable Direct WhatsApp Checkout"}
                 </span>
                 <span className="text-[11px] text-gray-500">
-                  Allow customers to place orders directly via WhatsApp button in cart
+                  {isNl
+                    ? "Laat klanten rechtstreeks bestellen via de WhatsApp-knop in de winkelwagen"
+                    : "Allow customers to place orders directly via WhatsApp button in cart"}
                 </span>
               </div>
             </div>
@@ -160,13 +168,13 @@ export const DemoWhatsAppOrderModal: React.FC<DemoWhatsAppOrderModalProps> = ({
               rel="noopener noreferrer"
               className="flex-1 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm py-3 px-4 rounded-xl flex items-center justify-center gap-2 shadow-lg transition"
             >
-              <MessageSquare className="w-4 h-4" /> Open Order in WhatsApp <ExternalLink className="w-4 h-4" />
+              <MessageSquare className="w-4 h-4" /> {isNl ? "Bestelling openen in WhatsApp" : "Open Order in WhatsApp"} <ExternalLink className="w-4 h-4" />
             </a>
             <button
               onClick={onClose}
               className="px-5 py-3 border border-gray-300 hover:bg-gray-100 rounded-xl text-xs font-bold text-gray-700 transition"
             >
-              Close Demo
+              {isNl ? "Sluiten" : "Close Demo"}
             </button>
           </div>
         </div>

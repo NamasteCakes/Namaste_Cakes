@@ -1,6 +1,8 @@
 import React, { useState, useEffect } from "react";
 import { ClipboardList, MapPin, Trash2, Clock, Send, MessageSquare, ShieldCheck, Heart, Star, X } from "lucide-react";
 import { Order, User, ChatMessage, OrderStatus, Product } from "../types";
+import { useLanguage } from "../context/LanguageContext";
+import { getLocalizedProductName } from "../utils/productTranslation";
 
 interface CustomerDashboardProps {
   user: User;
@@ -12,6 +14,8 @@ interface CustomerDashboardProps {
 }
 
 export default function CustomerDashboard({ user, products, onRefreshOrders, onLogout, onToggleWishlist, onAddToCart }: CustomerDashboardProps) {
+  const { t, lang } = useLanguage();
+  const isNl = lang === "nl";
   const [orders, setOrders] = useState<Order[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -173,6 +177,31 @@ export default function CustomerDashboard({ user, products, onRefreshOrders, onL
 
   // Timeline render helpers
   const statuses: OrderStatus[] = ["Received", "Baking", "Ready", "Delivered", "Completed"];
+  const getStatusLabel = (st: string) => {
+    switch (st) {
+      case "Received": return t("status_received");
+      case "Baking": return t("status_baking");
+      case "Ready": return isNl ? "Klaar voor Ophalen" : "Ready";
+      case "Decorating": return t("status_decorating");
+      case "Quality Check": return t("status_quality_check");
+      case "Out for Delivery": return t("status_out_delivery");
+      case "Delivered": return isNl ? "Opgehaald / Geleverd" : "Delivered";
+      case "Completed": return t("status_completed");
+      case "Cancelled": return t("status_cancelled");
+      default: return st;
+    }
+  };
+  const getDeliveryModeLabel = (mode: string) => {
+    if (mode === "pickup") return isNl ? "Winkel Ophalen" : "Storefront Pickup";
+    if (mode === "delivery") return isNl ? "Bezorging" : "Local Delivery";
+    return mode;
+  };
+  const getShapeLabel = (sh: string) => {
+    if (sh === "Round") return isNl ? "Rond" : "Round";
+    if (sh === "Heart") return isNl ? "Hart" : "Heart";
+    if (sh === "Square") return isNl ? "Vierkant" : "Square";
+    return sh;
+  };
   const getStatusIndex = (status: OrderStatus) => {
     if (status === "Cancelled") return -1;
     return statuses.indexOf(status);
@@ -185,11 +214,11 @@ export default function CustomerDashboard({ user, products, onRefreshOrders, onL
       <div className="bg-gradient-to-r from-pink-500 to-rose-600 rounded-3xl p-6 md:p-8 text-white shadow-md flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
         <div>
           <span className="text-xs font-mono font-bold uppercase tracking-wider bg-white/20 px-3 py-1 rounded-full text-pink-100">
-            Personal Bakery Account
+            {t("dash_personal_account")}
           </span>
-          <h2 className="text-3xl font-serif font-bold mt-2">Welcome Back, {user.name}!</h2>
+          <h2 className="text-3xl font-serif font-bold mt-2">{t("dash_welcome_back")}, {user.name}!</h2>
           <p className="text-xs sm:text-sm text-pink-100 mt-1">
-            Track your custom bakes, talk with your personal chef, and review order logs.
+            {t("dash_tagline")}
           </p>
         </div>
         <div className="flex gap-2">
@@ -197,7 +226,7 @@ export default function CustomerDashboard({ user, products, onRefreshOrders, onL
             onClick={handleGDPRDelete}
             className="px-4 py-2 bg-rose-900/30 hover:bg-rose-900/50 border border-rose-300/30 text-rose-100 font-semibold text-xs rounded-xl transition-all cursor-pointer"
           >
-            GDPR Data Scrub
+            {t("dash_gdpr_btn")}
           </button>
         </div>
       </div>
@@ -209,16 +238,16 @@ export default function CustomerDashboard({ user, products, onRefreshOrders, onL
           
           <div className="bg-white border border-amber-100 rounded-3xl p-5 sm:p-6 shadow-sm">
             <h3 className="font-serif font-bold text-lg text-amber-950 mb-4 flex items-center gap-2">
-              <ClipboardList size={20} className="text-pink-600" /> Active Order Tracker
+              <ClipboardList size={20} className="text-pink-600" /> {t("dash_active_tracker")}
             </h3>
 
             {loading ? (
-              <p className="text-sm text-amber-900/50 italic text-center py-8">Loading your orders...</p>
+              <p className="text-sm text-amber-900/50 italic text-center py-8">{t("dash_loading_orders")}</p>
             ) : orders.length === 0 ? (
               <div className="text-center py-12">
                 <span className="text-3xl">🎂</span>
-                <h4 className="text-base font-semibold text-amber-950 mt-2">No orders placed yet</h4>
-                <p className="text-xs text-amber-900/60 mt-1">Start baking your dream custom cake or standard desserts in our catalog!</p>
+                <h4 className="text-base font-semibold text-amber-950 mt-2">{t("dash_no_orders")}</h4>
+                <p className="text-xs text-amber-900/60 mt-1">{t("dash_no_orders_desc")}</p>
               </div>
             ) : (
               <div className="space-y-6">
@@ -235,7 +264,7 @@ export default function CustomerDashboard({ user, products, onRefreshOrders, onL
                           : "bg-amber-50/50 text-amber-950 border-amber-100 hover:bg-amber-100/30"
                       }`}
                     >
-                      {o.id} ({o.status})
+                      {o.id} ({getStatusLabel(o.status)})
                     </button>
                   ))}
                 </div>
@@ -247,23 +276,23 @@ export default function CustomerDashboard({ user, products, onRefreshOrders, onL
                     {/* Top status info */}
                     <div className="flex justify-between items-center flex-wrap gap-2">
                       <div>
-                        <span className="text-[10px] text-amber-900/50 uppercase tracking-widest block">Order Code</span>
+                        <span className="text-[10px] text-amber-900/50 uppercase tracking-widest block">{t("dash_order_code")}</span>
                         <span className="text-base font-mono font-bold text-amber-950">{activeOrder.id}</span>
                       </div>
                       <div className="text-right">
-                        <span className="text-[10px] text-amber-900/50 uppercase tracking-widest block">Delivery Mode</span>
-                        <span className="text-sm font-semibold text-pink-700 capitalize">{activeOrder.deliveryType}</span>
+                        <span className="text-[10px] text-amber-900/50 uppercase tracking-widest block">{t("dash_delivery_mode")}</span>
+                        <span className="text-sm font-semibold text-pink-700 capitalize">{getDeliveryModeLabel(activeOrder.deliveryType)}</span>
                       </div>
                       <div className="text-right">
-                        <span className="text-[10px] text-amber-900/50 uppercase tracking-widest block">Total Cost</span>
-                        <span className="text-base font-serif font-bold text-amber-950">${activeOrder.totalPrice.toFixed(2)}</span>
+                        <span className="text-[10px] text-amber-900/50 uppercase tracking-widest block">{t("dash_total_cost")}</span>
+                        <span className="text-base font-serif font-bold text-amber-950">€{activeOrder.totalPrice.toFixed(2)}</span>
                       </div>
                     </div>
 
                     {/* Timeline Tracker */}
                     {activeOrder.status === "Cancelled" ? (
                       <div className="p-3 bg-red-50 border border-red-200 rounded-xl text-center text-red-800 font-medium text-xs">
-                        ⚠️ This order has been marked as CANCELLED by the bakery staff. Please call our hotline for assistance.
+                        {t("dash_order_cancelled")}
                       </div>
                     ) : (
                       <div className="relative pt-6 pb-2">
@@ -296,7 +325,7 @@ export default function CustomerDashboard({ user, products, onRefreshOrders, onL
                                 <span className={`text-[9px] sm:text-[10px] font-semibold tracking-tight mt-2 block ${
                                   isActive ? "text-pink-700 font-bold" : "text-amber-900/60"
                                 }`}>
-                                  {st}
+                                  {getStatusLabel(st)}
                                 </span>
                               </div>
                             );
@@ -307,42 +336,42 @@ export default function CustomerDashboard({ user, products, onRefreshOrders, onL
 
                     {/* Specifications breakdown */}
                     <div className="bg-white border border-amber-100 p-4 rounded-xl space-y-3">
-                      <span className="text-xs font-bold text-amber-950 uppercase tracking-wider block">Cake Configuration:</span>
+                      <span className="text-xs font-bold text-amber-950 uppercase tracking-wider block">{t("dash_cake_config")}</span>
                       {activeOrder.items.map((it) => (
                         <div key={it.id} className="flex justify-between items-start text-xs border-b border-amber-50 pb-2">
                           <div>
-                            <span className="font-bold text-amber-950 block">{it.name} x{it.quantity}</span>
-                            {it.size && <span className="text-amber-900/60 block mt-0.5">Size: {it.size}</span>}
-                            {it.flavor && <span className="text-amber-900/60 block">Sponge: {it.flavor}</span>}
+                            <span className="font-bold text-amber-950 block">{getLocalizedProductName(it, lang)} x{it.quantity}</span>
+                            {it.size && <span className="text-amber-900/60 block mt-0.5">{isNl ? "Formaat" : "Size"}: {it.size}</span>}
+                            {it.flavor && <span className="text-amber-900/60 block">{isNl ? "Cakebasis" : "Sponge"}: {it.flavor}</span>}
                             {it.isCustom && it.customSpecs && (
                               <div className="mt-1 pl-2 border-l-2 border-pink-300 text-pink-950 space-y-0.5 bg-pink-50/50 p-1.5 rounded-lg">
-                                <span className="block"><strong>Shape:</strong> {it.customSpecs.shape}</span>
-                                <span className="block"><strong>Filling:</strong> {it.customSpecs.filling}</span>
-                                <span className="block"><strong>Frosting:</strong> {it.customSpecs.frosting}</span>
-                                <span className="block"><strong>Color Scheme:</strong> {it.customSpecs.colorTheme}</span>
-                                <span className="block"><strong>Message Script:</strong> "{it.customSpecs.message}"</span>
+                                <span className="block"><strong>{isNl ? "Vorm" : "Shape"}:</strong> {getShapeLabel(it.customSpecs.shape)}</span>
+                                <span className="block"><strong>{isNl ? "Vulling" : "Filling"}:</strong> {it.customSpecs.filling}</span>
+                                <span className="block"><strong>{isNl ? "Glazuur" : "Frosting"}:</strong> {it.customSpecs.frosting}</span>
+                                <span className="block"><strong>{isNl ? "Kleurschema" : "Color Scheme"}:</strong> {it.customSpecs.colorTheme}</span>
+                                <span className="block"><strong>{isNl ? "Tekst op Taart" : "Message Script"}:</strong> "{it.customSpecs.message}"</span>
                                 {it.customSpecs.toppings?.length > 0 && (
-                                  <span className="block"><strong>Toppings:</strong> {it.customSpecs.toppings.join(", ")}</span>
+                                  <span className="block"><strong>{isNl ? "Decoraties" : "Toppings"}:</strong> {it.customSpecs.toppings.join(", ")}</span>
                                 )}
                               </div>
                             )}
                           </div>
-                          <span className="font-semibold text-amber-950 shrink-0">${(it.price * it.quantity).toFixed(2)}</span>
+                          <span className="font-semibold text-amber-950 shrink-0">€{(it.price * it.quantity).toFixed(2)}</span>
                         </div>
                       ))}
                       <div className="flex justify-between items-center pt-2 text-xs font-semibold">
-                        <span className="text-amber-900/60">Scheduled Date/Time:</span>
-                        <span className="text-amber-950">{new Date(activeOrder.deliveryDateTime).toLocaleString()}</span>
+                        <span className="text-amber-900/60">{t("dash_scheduled_date")}</span>
+                        <span className="text-amber-950">{new Date(activeOrder.deliveryDateTime).toLocaleString(isNl ? "nl-NL" : "en-US")}</span>
                       </div>
                       {activeOrder.deliveryAddress && (
                         <div className="flex justify-between items-start text-xs pt-1">
-                          <span className="text-amber-900/60 font-semibold">Delivery Destination:</span>
+                          <span className="text-amber-900/60 font-semibold">{t("dash_delivery_dest")}</span>
                           <span className="text-amber-950 text-right max-w-[200px]">{activeOrder.deliveryAddress}</span>
                         </div>
                       )}
                       {activeOrder.notes && (
                         <div className="p-3 bg-amber-100/25 border border-amber-200/50 rounded-lg text-[11px] text-amber-900/70">
-                          <strong>Note to Bakery:</strong> "{activeOrder.notes}"
+                          <strong>{t("dash_note_bakery")}</strong> "{activeOrder.notes}"
                         </div>
                       )}
                     </div>
@@ -351,10 +380,10 @@ export default function CustomerDashboard({ user, products, onRefreshOrders, onL
                     {activeOrder.status === "Completed" && (
                       <div className="p-4 bg-pink-50/50 border border-pink-100 rounded-2xl space-y-2">
                         <span className="text-xs font-serif font-bold text-pink-950 flex items-center gap-1">
-                          ⭐️ Share your feedback with us!
+                          {t("dash_feedback_title")}
                         </span>
                         <p className="text-[10px] text-amber-900/60 leading-relaxed">
-                          Since your order is completed, please take a moment to rate and review the cakes you purchased!
+                          {t("dash_feedback_desc")}
                         </p>
                         <div className="flex flex-col gap-2 pt-1">
                           {activeOrder.items
@@ -367,7 +396,7 @@ export default function CustomerDashboard({ user, products, onRefreshOrders, onL
                                   onClick={() => handleOpenReviewModal(it.id.split("-")[0])} // Split key modifier if exists
                                   className="px-3 py-1.5 bg-amber-950 hover:bg-amber-900 text-white rounded-lg text-[10px] font-bold transition-all cursor-pointer shadow-xs whitespace-nowrap"
                                 >
-                                  Write a Review
+                                  {t("dash_write_review")}
                                 </button>
                               </div>
                             ))}
@@ -384,26 +413,26 @@ export default function CustomerDashboard({ user, products, onRefreshOrders, onL
 
           {/* Past Orders History Card */}
           <div className="bg-white border border-amber-100 rounded-3xl p-5 sm:p-6 shadow-sm">
-            <h3 className="font-serif font-bold text-lg text-amber-950 mb-3">Order History Log</h3>
+            <h3 className="font-serif font-bold text-lg text-amber-950 mb-3">{t("dash_order_history")}</h3>
             <div className="overflow-x-auto whitespace-nowrap">
               <table className="w-full text-xs text-left text-amber-950/80">
                 <thead className="bg-amber-50 text-[10px] text-amber-900/50 uppercase tracking-wider font-semibold border-b border-amber-100">
                   <tr>
-                    <th className="px-3 py-3">Order Code</th>
-                    <th className="px-3 py-3">Date Ordered</th>
-                    <th className="px-3 py-3">Items Count</th>
-                    <th className="px-3 py-3">Mode</th>
-                    <th className="px-3 py-3">Status</th>
-                    <th className="px-3 py-3">Total Paid</th>
+                    <th className="px-3 py-3">{t("dash_th_order")}</th>
+                    <th className="px-3 py-3">{t("dash_th_date")}</th>
+                    <th className="px-3 py-3">{t("dash_th_items")}</th>
+                    <th className="px-3 py-3">{t("dash_th_mode")}</th>
+                    <th className="px-3 py-3">{t("dash_th_status")}</th>
+                    <th className="px-3 py-3">{t("dash_th_total")}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-amber-100">
                   {orders.map((o) => (
                     <tr key={o.id} className="hover:bg-amber-50/20">
                       <td className="px-3 py-4 font-mono font-bold text-pink-700">{o.id}</td>
-                      <td className="px-3 py-4 text-amber-900/60">{new Date(o.createdAt).toLocaleDateString()}</td>
-                      <td className="px-3 py-4 font-medium">{o.items.length} item(s)</td>
-                      <td className="px-3 py-4 capitalize text-amber-900/60">{o.deliveryType}</td>
+                      <td className="px-3 py-4 text-amber-900/60">{new Date(o.createdAt).toLocaleDateString(isNl ? "nl-NL" : "en-US")}</td>
+                      <td className="px-3 py-4 font-medium">{o.items.length} {isNl ? "artikel(en)" : "item(s)"}</td>
+                      <td className="px-3 py-4 capitalize text-amber-900/60">{getDeliveryModeLabel(o.deliveryType)}</td>
                       <td className="px-3 py-4">
                         <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
                           o.status === "Completed"
@@ -412,10 +441,10 @@ export default function CustomerDashboard({ user, products, onRefreshOrders, onL
                             ? "bg-red-100 text-red-800"
                             : "bg-blue-100 text-blue-800"
                         }`}>
-                          {o.status}
+                          {getStatusLabel(o.status)}
                         </span>
                       </td>
-                      <td className="px-3 py-4 font-semibold text-amber-950">${o.totalPrice.toFixed(2)}</td>
+                      <td className="px-3 py-4 font-semibold text-amber-950">€{o.totalPrice.toFixed(2)}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -429,11 +458,11 @@ export default function CustomerDashboard({ user, products, onRefreshOrders, onL
             return (
               <div className="bg-white border border-amber-100 rounded-3xl p-5 sm:p-6 shadow-sm">
                 <h3 className="font-serif font-bold text-lg text-amber-950 mb-3 flex items-center gap-2">
-                  <Heart size={20} className="text-pink-600 fill-pink-600" /> My Wishlist ({wishlistedProducts.length})
+                  <Heart size={20} className="text-pink-600 fill-pink-600" /> {t("dash_wishlist")} ({wishlistedProducts.length})
                 </h3>
                 {wishlistedProducts.length === 0 ? (
                   <div className="text-center py-8 text-xs text-amber-900/50 italic bg-amber-50/20 border border-dashed border-amber-200 rounded-2xl">
-                    🧁 Your wishlist is empty. Add cakes you love from our catalog!
+                    {t("dash_wishlist_empty")}
                   </div>
                 ) : (
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -442,8 +471,8 @@ export default function CustomerDashboard({ user, products, onRefreshOrders, onL
                         <div className="flex gap-2 items-center truncate">
                           <img src={p.image} alt={p.name} className="w-10 h-10 object-cover rounded-lg border border-amber-100 shrink-0" />
                           <div className="truncate">
-                            <strong className="text-amber-950 block leading-tight truncate">{p.name}</strong>
-                            <span className="text-pink-600 font-bold font-mono">${p.price.toFixed(2)}</span>
+                            <strong className="text-amber-950 block leading-tight truncate">{getLocalizedProductName(p, lang)}</strong>
+                            <span className="text-pink-600 font-bold font-mono">€{p.price.toFixed(2)}</span>
                           </div>
                         </div>
                         <div className="flex items-center gap-1.5 shrink-0">
@@ -464,13 +493,13 @@ export default function CustomerDashboard({ user, products, onRefreshOrders, onL
                             }}
                             className="px-2.5 py-1.5 bg-pink-600 text-white hover:bg-pink-700 text-[10px] font-bold rounded-lg transition-colors cursor-pointer animate-pulse-once"
                           >
-                            Add to Cart
+                            {t("dash_add_cart")}
                           </button>
                           <button
                             type="button"
                             onClick={() => onToggleWishlist(p.id)}
                             className="text-amber-900/40 hover:text-red-500 p-1.5 hover:bg-amber-100/50 rounded-lg transition-colors cursor-pointer"
-                            title="Remove from Wishlist"
+                            title={t("dash_remove_wishlist")}
                           >
                             <Trash2 size={13} />
                           </button>
@@ -492,20 +521,20 @@ export default function CustomerDashboard({ user, products, onRefreshOrders, onL
           {activeOrder && activeOrder.items.some(item => item.isCustom) && (
             <div className="bg-white border border-amber-100 rounded-3xl p-5 shadow-sm flex flex-col h-[380px]">
               <h3 className="font-serif font-semibold text-sm text-amber-950 flex items-center gap-1.5 border-b border-amber-100 pb-2">
-                <MessageSquare size={16} className="text-pink-600" /> Consult Chef on Order {activeOrder.id}
+                <MessageSquare size={16} className="text-pink-600" /> {t("dash_chat_chef")} {activeOrder.id}
               </h3>
 
               {/* Chat screen box */}
               <div className="flex-1 overflow-y-auto py-3 space-y-3.5 pr-1">
                 {(!activeOrder.messages || activeOrder.messages.length === 0) ? (
                   <p className="text-[11px] text-amber-900/50 italic text-center py-6 leading-relaxed">
-                    Start a chat with our design team. Feel free to request special colorings or custom modifications!
+                    {t("dash_chat_empty")}
                   </p>
                 ) : (
                   activeOrder.messages.map((m) => (
                     <div key={m.id} className={`flex flex-col ${m.sender === "customer" ? "items-end" : "items-start"}`}>
                       <span className="text-[9px] text-amber-900/50 tracking-wide font-medium leading-none mb-1">
-                        {m.sender === "customer" ? "You" : `${m.senderName} (Bakery)`}
+                        {m.sender === "customer" ? t("dash_chat_you") : `${m.senderName} (${t("dash_chat_bakery")})`}
                       </span>
                       <div className={`px-3 py-2 rounded-xl text-xs leading-normal max-w-[90%] ${
                         m.sender === "customer"
@@ -526,7 +555,7 @@ export default function CustomerDashboard({ user, products, onRefreshOrders, onL
                   required
                   value={chatInput}
                   onChange={(e) => setChatInput(e.target.value)}
-                  placeholder="Ask for color changes, size options..."
+                  placeholder={t("dash_chat_placeholder")}
                   className="flex-1 px-3 py-2 text-xs bg-amber-50/20 border border-amber-200 focus:border-pink-300 focus:outline-none focus:ring-1 focus:ring-pink-300 rounded-xl text-amber-950"
                 />
                 <button
@@ -542,13 +571,13 @@ export default function CustomerDashboard({ user, products, onRefreshOrders, onL
           {/* Profile & Addresses Card */}
           <div className="bg-white border border-amber-100 rounded-3xl p-5 shadow-sm space-y-5">
             <h3 className="font-serif font-bold text-sm text-amber-950 flex items-center gap-1.5 border-b border-amber-100 pb-2">
-              <MapPin size={16} className="text-pink-600" /> Saved Delivery Addresses
+              <MapPin size={16} className="text-pink-600" /> {t("dash_saved_addresses")}
             </h3>
 
             {/* Address List */}
             <div className="space-y-2">
               {addresses.length === 0 ? (
-                <p className="text-[11px] text-amber-900/50 italic py-2 text-center">No delivery destinations saved yet.</p>
+                <p className="text-[11px] text-amber-900/50 italic py-2 text-center">{t("dash_no_addresses")}</p>
               ) : (
                 addresses.map((addr, idx) => (
                   <div key={idx} className="p-3 border border-amber-100/60 rounded-xl text-xs flex justify-between items-center group bg-amber-50/20 hover:bg-amber-50/50">
@@ -556,7 +585,7 @@ export default function CustomerDashboard({ user, products, onRefreshOrders, onL
                     <button
                       onClick={() => handleRemoveAddress(idx)}
                       className="text-red-500 hover:text-red-600 opacity-80 hover:opacity-100 transition-opacity p-1 hover:bg-red-50 rounded-md cursor-pointer shrink-0"
-                      title="Delete Address"
+                      title={t("dash_delete_addr")}
                     >
                       <Trash2 size={13} />
                     </button>
@@ -567,20 +596,20 @@ export default function CustomerDashboard({ user, products, onRefreshOrders, onL
 
             {/* Add Address Form */}
             <div className="space-y-2 pt-2 border-t border-amber-100/50">
-              <span className="text-xs font-semibold text-amber-950 block">Save New Destination</span>
+              <span className="text-xs font-semibold text-amber-950 block">{t("dash_save_new_dest")}</span>
               <div className="flex gap-2">
                 <input
                   type="text"
                   value={newAddress}
                   onChange={(e) => setNewAddress(e.target.value)}
-                  placeholder="456 Sugarplum Dr, Cookie Town"
+                  placeholder={isNl ? "Bijv. Prins Hendrikkade 25, Amsterdam" : "456 Sugarplum Dr, Cookie Town"}
                   className="flex-1 px-3 py-2 text-xs bg-amber-50/20 border border-amber-200 focus:border-pink-300 focus:outline-none rounded-xl text-amber-950"
                 />
                 <button
                   onClick={handleAddAddress}
                   className="px-3 py-2 bg-amber-950 hover:bg-amber-900 text-white rounded-xl text-xs font-semibold cursor-pointer shrink-0"
                 >
-                  Save
+                  {t("dash_save_btn")}
                 </button>
               </div>
             </div>
@@ -589,10 +618,10 @@ export default function CustomerDashboard({ user, products, onRefreshOrders, onL
           {/* Privacy Security Checklist */}
           <div className="bg-amber-100/25 border border-amber-200 p-4 rounded-3xl space-y-2.5">
             <h4 className="text-xs font-serif font-bold text-amber-950 flex items-center gap-1">
-              <ShieldCheck size={14} className="text-pink-600" /> Privacy & Consent Checklist
+              <ShieldCheck size={14} className="text-pink-600" /> {t("dash_privacy_title")}
             </h4>
             <p className="text-[10px] text-amber-900/70 leading-relaxed">
-              We encrypt phone numbers and personal delivery data securely. To view or permanently purge your account records under GDPR specifications, click the <strong>GDPR Data Scrub</strong> trigger above.
+              {t("dash_privacy_desc")}
             </p>
           </div>
 
@@ -614,8 +643,8 @@ export default function CustomerDashboard({ user, products, onRefreshOrders, onL
             <div className="space-y-4">
               <div className="text-center">
                 <span className="text-3xl">⭐️</span>
-                <h4 className="font-serif font-bold text-lg text-amber-950 mt-1">Review {reviewingProduct.name}</h4>
-                <p className="text-[11px] text-amber-900/60 mt-1">How did you enjoy this cake? Your feedback helps our baking staff!</p>
+                <h4 className="font-serif font-bold text-lg text-amber-950 mt-1">{isNl ? "Beoordeel" : "Review"} {reviewingProduct.name}</h4>
+                <p className="text-[11px] text-amber-900/60 mt-1">{isNl ? "Hoe vond u deze taart? Uw feedback helpt onze bakkers!" : "How did you enjoy this cake? Your feedback helps our baking staff!"}</p>
               </div>
 
               {reviewError && <p className="text-xs text-red-600 bg-red-50 p-2 rounded-lg font-semibold border border-red-200 text-center">{reviewError}</p>}
@@ -623,7 +652,7 @@ export default function CustomerDashboard({ user, products, onRefreshOrders, onL
 
               <form onSubmit={handleReviewSubmitInDashboard} className="space-y-4">
                 <div className="flex items-center justify-center gap-2">
-                  <span className="text-xs font-semibold text-amber-950">Your Star Rating:</span>
+                  <span className="text-xs font-semibold text-amber-950">{isNl ? "Uw beoordeling:" : "Your Star Rating:"}</span>
                   <div className="flex gap-1 text-yellow-500">
                     {[1, 2, 3, 4, 5].map((stars) => (
                       <button
@@ -639,7 +668,7 @@ export default function CustomerDashboard({ user, products, onRefreshOrders, onL
                 </div>
 
                 <div className="space-y-1">
-                  <label className="block text-xs font-semibold text-amber-900/60">Your Review Message</label>
+                  <label className="block text-xs font-semibold text-amber-900/60">{isNl ? "Uw recensiebericht" : "Your Review Message"}</label>
                   <textarea
                     rows={4}
                     required
@@ -654,7 +683,7 @@ export default function CustomerDashboard({ user, products, onRefreshOrders, onL
                   type="submit"
                   className="w-full py-2.5 bg-pink-600 hover:bg-pink-700 text-white font-bold rounded-xl transition-colors cursor-pointer text-xs"
                 >
-                  Submit Review
+                  {isNl ? "Recensie versturen" : "Submit Review"}
                 </button>
               </form>
             </div>

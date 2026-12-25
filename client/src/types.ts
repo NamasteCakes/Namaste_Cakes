@@ -3,6 +3,7 @@ export type UserRole = "customer" | "shopowner";
 export interface User {
   id: string;
   name: string;
+  name_nl?: string;
   email: string;
   role: UserRole;
   phone?: string;
@@ -26,7 +27,9 @@ export interface Review {
 export interface Product {
   id: string;
   name: string;
+  name_nl?: string;
   description: string;
+  description_nl?: string;
   price: number;
   image: string;
   category: string; // "Wedding", "Birthday", "Signature", "Vegan & Gluten-Free", "Cupcakes"
@@ -59,6 +62,7 @@ export interface CustomCakeSpecs {
 export interface OrderItem {
   id: string;
   name: string;
+  name_nl?: string;
   price: number;
   quantity: number;
   image: string;
@@ -71,6 +75,7 @@ export interface OrderItem {
 export interface AddonGiftItem {
   id: string;
   name: string;
+  name_nl?: string;
   price: number;
   quantity: number;
   image: string;
@@ -115,6 +120,7 @@ export interface Order {
 
 export interface CustomOption {
   name: string;
+  name_nl?: string;
   price: number;
 }
 
@@ -155,6 +161,7 @@ export interface Coupon {
 export interface InventoryItem {
   id: string;
   name: string;
+  name_nl?: string;
   stockLevel: "Normal" | "Low" | "Out of Stock";
   quantity: number;
   unit: string;
@@ -173,6 +180,7 @@ export interface RestockRequest {
 
 export interface DeliveryZone {
   name: string;
+  name_nl?: string;
   lat: number;
   lng: number;
   radiusKm: number;

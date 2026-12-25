@@ -147,7 +147,7 @@ export default function ShopOwnerDashboard({ products, onRefreshProducts, onOpen
   const displayedOrders = activeTab === "today" ? todayOrders : orders;
 
   return (
-    <div className="max-w-5xl mx-auto space-y-6">
+    <div className="w-full space-y-6">
       {/* Header */}
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
@@ -287,18 +287,19 @@ export default function ShopOwnerDashboard({ products, onRefreshProducts, onOpen
               <img src={product.image} alt={product.name} className="w-12 h-12 rounded-xl object-cover shrink-0" />
               <div className="flex-1 min-w-0">
                 <p className="text-sm font-semibold text-amber-950 truncate">{product.name}</p>
-                <p className="text-xs text-amber-600">{product.category} · ${product.price.toFixed(2)}</p>
+                <p className="text-xs text-amber-600">{product.category} · €{product.price.toFixed(2)}</p>
               </div>
               <button
                 onClick={() => handleToggleAvailability(product.id, product.available)}
                 className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold border transition-colors cursor-pointer ${
-                  product.available
+                  product.available !== false
                     ? "bg-green-50 border-green-200 text-green-800 hover:bg-green-100"
                     : "bg-red-50 border-red-200 text-red-800 hover:bg-red-100"
                 }`}
+                title="Click to toggle In Stock / Sold Out"
               >
-                {product.available ? <ToggleRight size={14} /> : <ToggleLeft size={14} />}
-                {product.available ? "Available" : "Hidden"}
+                {product.available !== false ? <ToggleRight size={14} /> : <ToggleLeft size={14} />}
+                {product.available !== false ? "In Stock" : "Sold Out (Red Banner)"}
               </button>
             </div>
           ))}
