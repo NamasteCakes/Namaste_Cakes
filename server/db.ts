@@ -108,10 +108,35 @@ async function loadFromMongo(db: Db): Promise<DatabaseSchema | null> {
 
 async function replaceCollection(db: Db, name: string, items: any[]) {
   const col = db.collection(name);
-  await col.deleteMany({});
-  if (items.length > 0) {
-    await col.insertMany(items.map((item) => ({ ...item })));
+  if (items.length === 0) {
+    await col.deleteMany({});
+    return;
   }
+
+  // Use upsert + targeted delete for collections with stable `id` or `name` keys
+  // so the collection is never left empty mid-write.
+  const keyField = items.every((it) => typeof it?.id === "string" && it.id.length > 0)
+    ? "id"
+    : items.every((it) => typeof it?.name === "string" && it.name.length > 0)
+    ? "name"
+    : null;
+
+  if (!keyField) {
+    await col.deleteMany({});
+    await col.insertMany(items.map((item) => ({ ...item })));
+    return;
+  }
+
+  const keys = items.map((it) => it[keyField]);
+  const ops = items.map((item) => ({
+    replaceOne: {
+      filter: { [keyField]: item[keyField] },
+      replacement: { ...item },
+      upsert: true,
+    },
+  }));
+  await col.bulkWrite(ops, { ordered: false });
+  await col.deleteMany({ [keyField]: { $nin: keys } });
 }
 
 async function persistToMongo(db: Db, data: DatabaseSchema): Promise<void> {

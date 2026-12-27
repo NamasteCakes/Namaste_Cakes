@@ -33,18 +33,8 @@ export const InquiryPage: React.FC = () => {
       }
 
       const reader = new FileReader();
-      reader.onload = async () => {
-        if (typeof reader.result !== "string") return;
-        try {
-          const res = await fetch("/api/upload", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ image: reader.result, folder: "inquiries" }),
-          });
-          const data = await res.json();
-          const finalUrl = res.ok && data.url ? data.url : (reader.result as string);
-          setPhotos((prev) => [...prev, { name: file.name, dataUrl: finalUrl }]);
-        } catch {
+      reader.onload = () => {
+        if (typeof reader.result === "string") {
           setPhotos((prev) => [...prev, { name: file.name, dataUrl: reader.result as string }]);
         }
       };
@@ -54,16 +44,8 @@ export const InquiryPage: React.FC = () => {
     e.target.value = "";
   };
 
-  const removePhoto = async (idx: number) => {
-    const target = photos[idx];
+  const removePhoto = (idx: number) => {
     setPhotos((prev) => prev.filter((_, i) => i !== idx));
-    if (target?.dataUrl?.includes("res.cloudinary.com")) {
-      await fetch("/api/upload", {
-        method: "DELETE",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ url: target.dataUrl }),
-      }).catch(() => {});
-    }
   };
 
   const handleSubmit = async (e: React.FormEvent) => {

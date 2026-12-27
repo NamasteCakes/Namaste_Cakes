@@ -16,6 +16,7 @@ import { hashPassword, needsPasswordHashUpgrade, verifyPassword } from "./passwo
 import { hashResetCode, requirePasswordResetSecret, verifyResetCode } from "./passwordResetCrypto";
 import {
   dispatchEmailById,
+  enqueueInquiryEmail,
   enqueueOrderPlacedEmails,
   enqueueOrderReadyEmail,
   enqueuePasswordResetEmail,
@@ -35,10 +36,50 @@ const ai = new GoogleGenAI({
 });
 
 const app = express();
-const PORT = 3000;
+const PORT = Number(process.env.PORT) || 3000;
 
-app.use(cors());
+const allowedOrigins = [
+  process.env.APP_URL,
+  "http://localhost:3000",
+  "http://localhost:5173",
+  "http://127.0.0.1:3000",
+  "http://127.0.0.1:5173",
+].filter((origin): origin is string => Boolean(origin && origin !== "MY_APP_URL"));
+
+app.use(
+  cors({
+    origin: (origin, callback) => {
+      // Allow same-origin / server-to-server requests (no Origin header) or whitelisted origins
+      if (!origin || allowedOrigins.includes(origin)) {
+        callback(null, true);
+      } else {
+        callback(new Error("Not allowed by CORS"));
+      }
+    },
+  })
+);
 app.use(express.json({ limit: "15mb" }));
+
+// General sliding-window rate limiter for sensitive endpoints
+const rateLimitStore = new Map<string, number[]>();
+function createRateLimiter(maxRequests: number, windowMs: number) {
+  return (req: express.Request, res: express.Response, next: express.NextFunction) => {
+    const key = `${req.path}:${req.ip || "unknown"}`;
+    const now = Date.now();
+    const timestamps = (rateLimitStore.get(key) || []).filter((ts) => now - ts < windowMs);
+    if (timestamps.length >= maxRequests) {
+      rateLimitStore.set(key, timestamps);
+      res.status(429).json({ error: "Too many requests. Please try again later." });
+      return;
+    }
+    timestamps.push(now);
+    rateLimitStore.set(key, timestamps);
+    next();
+  };
+}
+
+const authRateLimiter = createRateLimiter(20, 15 * 60 * 1000);
+const writeRateLimiter = createRateLimiter(30, 15 * 60 * 1000);
 
 const PASSWORD_RESET_CODE_TTL_MS = 10 * 60 * 1000;
 const PASSWORD_RESET_REQUEST_COOLDOWN_MS = 60 * 1000;
@@ -135,7 +176,7 @@ function requireRole(roles: ("customer" | "shopowner")[]) {
 // Authentication Routes
 // -------------------------------------------------------------
 
-app.post("/api/auth/register", (req, res) => {
+app.post("/api/auth/register", authRateLimiter, (req, res) => {
   const { name, email, password, phone } = req.body;
   if (!name || !email || !password) {
     res.status(400).json({ error: "Name, email, and password are required" });
@@ -219,7 +260,7 @@ app.post("/api/auth/register-shopowner", (req, res) => {
   res.status(201).json({ token, user: userResponse });
 });
 
-app.post("/api/auth/login", (req, res) => {
+app.post("/api/auth/login", authRateLimiter, (req, res) => {
   const { email, password } = req.body;
   if (!email || !password) {
     res.status(400).json({ error: "Email and password are required" });
@@ -865,7 +906,7 @@ app.get("/api/orders", authenticate, (req, res) => {
   }
 });
 
-app.post("/api/orders", async (req, res) => {
+app.post("/api/orders", writeRateLimiter, async (req, res) => {
   // Optional auth: Supports registered users OR guest checkout
   const authHeader = req.headers.authorization;
   let user: User | undefined = undefined;
@@ -966,18 +1007,59 @@ app.post("/api/orders", async (req, res) => {
     }
   }
 
-  // Calculate items subtotal
+  // Server-side price calculation from authoritative database records
   let subtotal = 0;
-  items.forEach((item: any) => {
-    subtotal += item.price * item.quantity;
-  });
+  const pricedItems: any[] = [];
+  for (const item of items) {
+    const qty = Math.max(1, Math.floor(Number(item.quantity) || 1));
+    let unitPrice = 0;
 
-  // Calculate add-on gifts total
+    if (item.isCustom && item.customSpecs) {
+      const specs = item.customSpecs;
+      const baseFlavorPrice = db.customOptions.flavors.find((f) => f.name === specs.flavor)?.price ?? 25;
+      const fillingPrice = db.customOptions.fillings.find((f) => f.name === specs.filling)?.price ?? 8;
+      const frostingPrice = db.customOptions.frostings.find((f) => f.name === specs.frosting)?.price ?? 10;
+      const tierObj = db.customOptions.tiers.find((t) => t.count === Number(specs.tiers)) ?? { multiplier: 1.0 };
+      const theme = String(specs.colorTheme || "");
+      const sizeMultiplier = theme.includes("(Large Size)") ? 1.5 : theme.includes("(Medium Size)") ? 1.25 : 1.0;
+      const toppingsTotal = Array.isArray(specs.toppings)
+        ? specs.toppings.reduce((sum: number, tName: string) => {
+            const tItem = db.customOptions.toppings.find((t) => t.name === tName);
+            return sum + (tItem?.price ?? 4);
+          }, 0)
+        : 0;
+      unitPrice = Number((((baseFlavorPrice + fillingPrice + frostingPrice + toppingsTotal) * tierObj.multiplier) * sizeMultiplier).toFixed(2));
+    } else {
+      const product = db.products.find(
+        (p) => p.id === item.id || (typeof item.id === "string" && item.id.startsWith(p.id + "-"))
+      );
+      if (!product) {
+        res.status(400).json({ error: `Product not found for item: ${item.name || item.id}` });
+        return;
+      }
+      unitPrice = product.price;
+      const sizeStr = String(item.size || "");
+      if (sizeStr.includes("8 inch")) unitPrice += 10;
+      if (sizeStr.includes("10 inch")) unitPrice += 20;
+      if (sizeStr.includes("serves 60-80")) unitPrice += 120;
+      unitPrice = Number(unitPrice.toFixed(2));
+    }
+
+    subtotal += unitPrice * qty;
+    pricedItems.push({ ...item, price: unitPrice, quantity: qty });
+  }
+
+  // Calculate add-on gifts total from authoritative database records
   let addonTotal = 0;
+  const pricedAddons: any[] = [];
   if (addonGifts && Array.isArray(addonGifts)) {
-    addonGifts.forEach((gift: any) => {
-      addonTotal += (gift.price || 0) * (gift.quantity || 1);
-    });
+    for (const gift of addonGifts) {
+      const dbAddon = db.addons.find((a) => a.id === gift.id);
+      if (!dbAddon) continue;
+      const qty = Math.max(1, Math.floor(Number(gift.quantity) || 1));
+      addonTotal += dbAddon.price * qty;
+      pricedAddons.push({ ...dbAddon, quantity: qty });
+    }
   }
 
   let totalPrice = subtotal + addonTotal;
@@ -994,7 +1076,7 @@ app.post("/api/orders", async (req, res) => {
   const customerEmail = user ? user.email : (guestEmail || "");
 
   const hostedItems = await Promise.all(
-    items.map(async (item: any) => {
+    pricedItems.map(async (item: any) => {
       const updated = { ...item };
       if (updated.image) {
         updated.image = await uploadImageToCloudinary(updated.image, "orders");
@@ -1035,7 +1117,7 @@ app.post("/api/orders", async (req, res) => {
     messages: [],
     isGuestOrder: !user,
     guestEmail: user ? user.email : (guestEmail || ""),
-    addonGifts: addonGifts || []
+    addonGifts: pricedAddons
   };
 
   // Increment user order count for loyalty tracking if logged in
@@ -1625,21 +1707,23 @@ app.get("/api/admin/reports", authenticate, requireRole(["shopowner"]), (req, re
 });
 
 // -------------------------------------------------------------
-// Direct Image Upload (Cloudinary)
+// Direct Image Upload (Cloudinary — Authenticated)
 // -------------------------------------------------------------
-app.post("/api/upload", async (req, res) => {
+app.post("/api/upload", authenticate, writeRateLimiter, async (req, res) => {
   const { image, folder, oldUrl } = req.body || {};
   if (!image || typeof image !== "string") {
     return res.status(400).json({ error: "Image payload is required." });
   }
-  const url = await uploadImageToCloudinary(image, folder || "uploads");
-  if (oldUrl && typeof oldUrl === "string" && oldUrl !== url) {
+  const user = (req as any).user as User;
+  const safeFolder = user.role === "shopowner" ? (folder || "uploads") : "custom-cakes";
+  const url = await uploadImageToCloudinary(image, safeFolder);
+  if (user.role === "shopowner" && oldUrl && typeof oldUrl === "string" && oldUrl !== url) {
     await deleteImageFromCloudinary(oldUrl);
   }
   res.json({ url, cloudinaryEnabled: isCloudinaryConfigured() });
 });
 
-app.delete("/api/upload", async (req, res) => {
+app.delete("/api/upload", authenticate, requireRole(["shopowner"]), async (req, res) => {
   const { url } = req.body || {};
   if (!url || typeof url !== "string") {
     return res.status(400).json({ error: "Image URL is required." });
@@ -1651,7 +1735,7 @@ app.delete("/api/upload", async (req, res) => {
 // -------------------------------------------------------------
 // Website Inquiries (Email to Shop + Photo Upload)
 // -------------------------------------------------------------
-app.post("/api/inquiries", async (req, res) => {
+app.post("/api/inquiries", writeRateLimiter, async (req, res) => {
   const { name, email, phone, message, photos } = req.body || {};
 
   if (!name || !email || !phone || !message) {
@@ -1676,11 +1760,9 @@ app.post("/api/inquiries", async (req, res) => {
     db.inquiries = [];
   }
   db.inquiries.unshift(inquiry);
+  const inquiryEmailId = enqueueInquiryEmail(db.emailDeliveries, inquiry);
   writeDB(db);
-
-  console.log(
-    `[INQUIRY EMAIL -> orders@namastecake.nl] From: ${inquiry.name} <${inquiry.email}> (${inquiry.phone}) | Photos: ${inquiry.photos.length} | Message: ${inquiry.message}`
-  );
+  dispatchEmailById(inquiryEmailId);
 
   res.status(201).json({
     success: true,

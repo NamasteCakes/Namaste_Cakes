@@ -127,7 +127,7 @@ export type EmailDeliveryStatus = "pending" | "sending" | "sent" | "failed";
 
 export interface EmailDelivery {
   id: string;
-  eventType: "registration-admin" | "order-customer" | "order-admin" | "ready-customer" | "password-reset";
+  eventType: "registration-admin" | "order-customer" | "order-admin" | "ready-customer" | "password-reset" | "inquiry-admin";
   recipient: string;
   recipientType: "admin" | "customer";
   subject: string;

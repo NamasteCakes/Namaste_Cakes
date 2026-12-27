@@ -26,6 +26,17 @@ export interface PasswordResetEmailData {
   expiresInMinutes: number;
 }
 
+export interface InquiryAdminEmailData {
+  storeName: string;
+  inquiryId: string;
+  name: string;
+  email: string;
+  phone: string;
+  message: string;
+  photoCount: number;
+  createdAt: string;
+}
+
 export interface EmailTemplate {
   subject: string;
   html: string;
@@ -171,5 +182,23 @@ export function passwordResetTemplate(data: PasswordResetEmailData): EmailTempla
        <p style="margin:0;">This code expires in ${escapeHtml(data.expiresInMinutes)} minutes. If you did not request a password reset, you can ignore this email.</p>`,
     ),
     text: `${data.storeName}\n\nUse this verification code to reset your password: ${data.code}\n\nThe code expires in ${data.expiresInMinutes} minutes. If you did not request a password reset, ignore this email.`,
+  };
+}
+
+export function inquiryAdminTemplate(data: InquiryAdminEmailData): EmailTemplate {
+  return {
+    subject: `New customer inquiry (${data.inquiryId}) - ${data.storeName}`,
+    html: layout(
+      data.storeName,
+      "New website inquiry received",
+      `<p style="margin:0 0 8px;"><strong>Inquiry ID:</strong> ${escapeHtml(data.inquiryId)}</p>
+       <p style="margin:0 0 8px;"><strong>Name:</strong> ${escapeHtml(data.name)}</p>
+       <p style="margin:0 0 8px;"><strong>Email:</strong> ${escapeHtml(data.email)}</p>
+       <p style="margin:0 0 8px;"><strong>Phone:</strong> ${escapeHtml(data.phone)}</p>
+       <p style="margin:0 0 12px;"><strong>Reference Photos:</strong> ${escapeHtml(data.photoCount)}</p>
+       <p style="margin:0 0 6px;"><strong>Message:</strong></p>
+       <p style="margin:0;white-space:pre-wrap;background:#fbf6f2;padding:12px;border-radius:10px;border:1px solid #eadadd;">${escapeHtml(data.message)}</p>`,
+    ),
+    text: `${data.storeName}\nNew website inquiry (${data.inquiryId})\n\nName: ${data.name}\nEmail: ${data.email}\nPhone: ${data.phone}\nPhotos: ${data.photoCount}\n\nMessage:\n${data.message}`,
   };
 }

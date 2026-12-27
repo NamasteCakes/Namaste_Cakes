@@ -1,6 +1,7 @@
 import { Resend } from "resend";
-import { EmailDelivery, Order, User } from "./types";
+import { EmailDelivery, Inquiry, Order, User } from "./types";
 import {
+  inquiryAdminTemplate,
   orderPlacedAdminTemplate,
   orderPlacedCustomerTemplate,
   passwordResetTemplate,
@@ -203,6 +204,37 @@ export function enqueuePasswordResetEmail(
     console.error("[Email] Could not queue password reset email:", error);
     return null;
   }
+}
+
+export function enqueueInquiryEmail(
+  deliveries: EmailDelivery[],
+  inquiry: Inquiry,
+): string | null {
+  const adminEmail = process.env.ADMIN_EMAIL;
+  if (!adminEmail) return null;
+
+  const template = inquiryAdminTemplate({
+    storeName: getStoreName(),
+    inquiryId: inquiry.id,
+    name: inquiry.name,
+    email: inquiry.email,
+    phone: inquiry.phone,
+    message: inquiry.message,
+    photoCount: inquiry.photos?.length || 0,
+    createdAt: inquiry.createdAt,
+  });
+
+  return addDelivery(deliveries, {
+    id: `inquiry-admin/${inquiry.id}`,
+    eventType: "inquiry-admin",
+    recipient: adminEmail,
+    recipientType: "admin",
+    subject: template.subject,
+    html: template.html,
+    text: template.text,
+    idempotencyKey: `inquiry-admin/${inquiry.id}`,
+    createdAt: inquiry.createdAt,
+  });
 }
 
 function getProductionStore(): EmailDeliveryStore {

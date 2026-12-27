@@ -41,17 +41,31 @@ export const ImageUploadField: React.FC<ImageUploadFieldProps> = ({
     const reader = new FileReader();
     reader.onload = async () => {
       if (typeof reader.result !== "string") return;
+      const token = localStorage.getItem("sweet_delight_token");
+      if (!token) {
+        // Guest user: keep data URL locally until order submission uploads it server-side
+        onChange(reader.result);
+        return;
+      }
+
       setUploading(true);
       try {
         const res = await fetch("/api/upload", {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${token}`,
+          },
           body: JSON.stringify({
             image: reader.result,
             folder,
             oldUrl: value || undefined,
           }),
         });
+        if (res.status === 401) {
+          onChange(reader.result);
+          return;
+        }
         const data = await res.json();
         if (!res.ok) throw new Error(data.error || "Upload failed");
         onChange(data.url);
@@ -68,12 +82,16 @@ export const ImageUploadField: React.FC<ImageUploadFieldProps> = ({
   const handleDeleteImage = async () => {
     if (!value) return;
     setError("");
+    const token = localStorage.getItem("sweet_delight_token");
     setDeleting(true);
     try {
-      if (value.includes("res.cloudinary.com")) {
+      if (value.includes("res.cloudinary.com") && token) {
         await fetch("/api/upload", {
           method: "DELETE",
-          headers: { "Content-Type": "application/json" },
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${token}`,
+          },
           body: JSON.stringify({ url: value }),
         });
       }
