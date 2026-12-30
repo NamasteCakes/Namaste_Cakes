@@ -41,6 +41,7 @@ const PORT = Number(process.env.PORT) || 3000;
 const rawOrigins = [
   ...(process.env.APP_URL || "").split(","),
   ...(process.env.FRONTEND_URL || "").split(","),
+  process.env.RENDER_EXTERNAL_URL || "",
   "http://localhost:3000",
   "http://localhost:5173",
   "http://127.0.0.1:3000",
@@ -53,11 +54,17 @@ const allowedOrigins = rawOrigins
 app.use(
   cors({
     origin: (origin, callback) => {
-      // Allow same-origin / server-to-server requests (no Origin header) or whitelisted origins
-      if (!origin || allowedOrigins.includes(origin)) {
+      if (!origin) {
+        callback(null, true);
+        return;
+      }
+      const normalized = origin.replace(/\/+$/, "");
+      const isAllowedNetlify = /^https:\/\/[a-z0-9-]+\.netlify\.app$/i.test(normalized);
+      const isAllowedRender = /^https:\/\/[a-z0-9-]+\.onrender\.com$/i.test(normalized);
+      if (allowedOrigins.includes(normalized) || isAllowedNetlify || isAllowedRender) {
         callback(null, true);
       } else {
-        callback(new Error("Not allowed by CORS"));
+        callback(new Error(`Not allowed by CORS: ${origin}`));
       }
     },
   })
