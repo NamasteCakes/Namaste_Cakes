@@ -1,12 +1,12 @@
 import dotenv from "dotenv";
 import express from "express";
 import cors from "cors";
+import fs from "fs";
 import path from "path";
 
 dotenv.config();
 dotenv.config({ path: path.resolve(process.cwd(), "server", ".env") });
 import crypto from "crypto";
-import { createServer as createViteServer } from "vite";
 import { GoogleGenAI } from "@google/genai";
 import { DEFAULT_HOMEPAGE, DEFAULT_PRODUCTS, DEFAULT_CUSTOM_OPTIONS, DEFAULT_COUPONS, DEFAULT_INVENTORY, DEFAULT_FESTIVALS, DEFAULT_ADDONS } from "./data";
 import { User, Product, CustomCakeOptions, Order, HomepageContent, Coupon, InventoryItem, RestockRequest, ChatMessage, OrderStatus, DeliveryZone, FestivalEvent, AddonGiftItem, Inquiry } from "./types";
@@ -38,13 +38,17 @@ const ai = new GoogleGenAI({
 const app = express();
 const PORT = Number(process.env.PORT) || 3000;
 
-const allowedOrigins = [
-  process.env.APP_URL,
+const rawOrigins = [
+  ...(process.env.APP_URL || "").split(","),
+  ...(process.env.FRONTEND_URL || "").split(","),
   "http://localhost:3000",
   "http://localhost:5173",
   "http://127.0.0.1:3000",
   "http://127.0.0.1:5173",
-].filter((origin): origin is string => Boolean(origin && origin !== "MY_APP_URL"));
+];
+const allowedOrigins = rawOrigins
+  .map((o) => o.trim().replace(/\/+$/, ""))
+  .filter((origin) => Boolean(origin && origin !== "MY_APP_URL"));
 
 app.use(
   cors({
@@ -1776,6 +1780,10 @@ app.get("/api/inquiries", authenticate, requireRole(["shopowner"]), (req, res) =
   res.json(db.inquiries || []);
 });
 
+app.get("/api/health", (_req, res) => {
+  res.json({ status: "ok", service: "namaste-cake-api" });
+});
+
 // -------------------------------------------------------------
 // Vite and Static File Serving
 // -------------------------------------------------------------
@@ -1786,18 +1794,26 @@ async function startServer() {
 
   if (process.env.NODE_ENV !== "production") {
     console.log("Starting server in DEVELOPMENT mode with Vite integration.");
+    const { createServer: createViteServer } = await import("vite");
     const vite = await createViteServer({
       server: { middlewareMode: true },
       appType: "spa",
     });
     app.use(vite.middlewares);
   } else {
-    console.log("Starting server in PRODUCTION mode with compiled static assets.");
+    console.log("Starting server in PRODUCTION mode.");
     const distPath = path.join(process.cwd(), "dist");
-    app.use(express.static(distPath));
-    app.get("*", (req, res) => {
-      res.sendFile(path.join(distPath, "index.html"));
-    });
+    const indexHtmlPath = path.join(distPath, "index.html");
+    if (fs.existsSync(indexHtmlPath)) {
+      app.use(express.static(distPath));
+      app.get("*", (req, res) => {
+        res.sendFile(indexHtmlPath);
+      });
+    } else {
+      app.get("/", (_req, res) => {
+        res.json({ status: "ok", service: "namaste-cake-api" });
+      });
+    }
   }
 
   app.listen(PORT, "0.0.0.0", () => {

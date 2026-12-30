@@ -12,7 +12,8 @@ try {
     enumerable: true,
     writable: true,
     value: async (input: RequestInfo | URL, init?: RequestInit) => {
-      const apiBase = (import.meta as any).env.VITE_API_URL || "";
+      const rawBase = (import.meta as any).env.VITE_API_URL || "";
+      const apiBase = typeof rawBase === "string" ? rawBase.replace(/\/+$/, "") : "";
       if (apiBase && typeof input === "string" && input.startsWith("/api")) {
         return originalFetch(`${apiBase}${input}`, init);
       }
