@@ -87,7 +87,7 @@ export const InquiryPage: React.FC = () => {
   };
 
   return (
-    <section className="rounded-[24px] bg-gradient-to-br from-[#f8e9eb] to-[#fff8f4] border border-[#eadadd] p-6 sm:p-10 my-2">
+    <section className="rounded-3xl bg-linear-to-br from-[#f8e9eb] to-[#fff8f4] border border-[#eadadd] p-6 sm:p-10 my-2">
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-start">
         {/* Left: Shop Contact Details (matching .contact-copy) */}
         <div className="lg:col-span-5 space-y-5">
@@ -98,7 +98,7 @@ export const InquiryPage: React.FC = () => {
 
           <h1 className="font-serif text-[clamp(2.2rem,4vw,3.4rem)] leading-[1.05] tracking-[-0.045em] font-medium text-[#57313f]">
             {isNl ? "Neem Contact Op met " : "Thoughtfully made "}
-            <em className="italic font-normal text-[#85465b]">
+            <em className="italic font-normal text-berry">
               {isNl ? "Namaste Cake" : "for your celebration"}
             </em>
           </h1>
@@ -322,7 +322,7 @@ export const InquiryPage: React.FC = () => {
               <button
                 type="submit"
                 disabled={submitting}
-                className="w-full py-3.5 px-6 bg-[#57313f] hover:bg-[#85465b] disabled:opacity-60 text-white font-bold text-sm rounded-full transition flex items-center justify-center gap-2 cursor-pointer hover:-translate-y-0.5"
+                className="w-full py-3.5 px-6 bg-plum hover:bg-berry disabled:opacity-60 text-white font-bold text-sm rounded-full transition flex items-center justify-center gap-2 cursor-pointer hover:-translate-y-0.5"
               >
                 <Send size={16} />
                 {submitting
