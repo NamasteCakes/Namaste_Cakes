@@ -65,7 +65,7 @@ export const DemoWhatsAppOrderModal: React.FC<DemoWhatsAppOrderModalProps> = ({
   }\n📅 *${isNl ? "Datum & Tijd" : "Date & Time"}:* ${deliveryDateTime || (isNl ? "Zoals gepland" : "As scheduled")}\n${
     deliveryType === "delivery"
       ? `📍 *${isNl ? "Bezorgadres" : "Delivery Address"}:* ${deliveryAddress || (isNl ? "Niet opgegeven" : "Not specified")}`
-      : `🏪 *${isNl ? "Afhaallocatie" : "Pickup Outlet"}:* ${pickupOutlet || "Amsterdam Outlet"}`
+      : `🏪 *${isNl ? "Afhaallocatie" : "Pickup Outlet"}:* ${pickupOutlet || (isNl ? "Niet geselecteerd" : "Not selected")}`
   }\n\n🛒 *${isNl ? "Bestelde Artikelen" : "Order Items"}:*\n${itemsText}${addonsText}\n\n💰 *${isNl ? "Totaalbedrag" : "Total Estimated Price"}:* €${totalPrice.toFixed(
     2
   )}\n${notes ? `📝 *${isNl ? "Notitie" : "Special Notes"}:* ${notes}\n` : ""}\n${isNl ? "Bedankt voor uw bestelling bij Namaste Cake!" : "Thank you for baking with Namaste Cake!"}`;

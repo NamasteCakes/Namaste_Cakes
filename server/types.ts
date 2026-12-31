@@ -81,10 +81,16 @@ export type OrderStatus = "Received" | "Baking" | "Ready" | "Delivered" | "Compl
 export type OrderStepStatus = "Received" | "Baking" | "Decorating" | "Quality Check" | "Out for Delivery" | "Delivered";
 
 export interface DeliveryZone {
+  id?: string;
   name: string;
   lat: number;
   lng: number;
   radiusKm: number;
+  outletName?: string;
+  address?: string;
+  hours?: string;
+  phone?: string;
+  visibleToCustomers?: boolean;
 }
 
 export interface ChatMessage {
@@ -128,7 +134,7 @@ export type EmailDeliveryStatus = "pending" | "sending" | "sent" | "failed";
 
 export interface EmailDelivery {
   id: string;
-  eventType: "registration-admin" | "order-customer" | "order-admin" | "ready-customer" | "password-reset" | "inquiry-admin";
+  eventType: "registration-admin" | "order-customer" | "order-admin" | "ready-customer" | "delivered-customer" | "password-reset" | "inquiry-admin";
   recipient: string;
   recipientType: "admin" | "customer";
   subject: string;

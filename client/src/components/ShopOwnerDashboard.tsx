@@ -1,10 +1,10 @@
 import React, { useState, useEffect } from "react";
 import {
   ShoppingBag, Clock, CheckCircle, ChefHat, Truck, XCircle,
-  Package, RefreshCw, ToggleLeft, ToggleRight, MapPin, Save, Settings
+  Package, RefreshCw, ToggleLeft, ToggleRight, MapPin, Save, Settings, Plus, Trash2
 } from "lucide-react";
 import { useLanguage } from "../context/LanguageContext";
-import { Order, Product } from "../types";
+import { DeliveryZone, Order, Product } from "../types";
 
 interface ShopOwnerDashboardProps {
   products: Product[];
@@ -39,10 +39,10 @@ export default function ShopOwnerDashboard({ products, onRefreshProducts, onOpen
   const [activeTab, setActiveTab] = useState<"today" | "all" | "products" | "zones">("today");
   const [updatingId, setUpdatingId] = useState<string | null>(null);
 
-  // Delivery zone management
-  const [zones, setZones] = useState<{ name: string; lat: number; lng: number; radiusKm: number }[]>([]);
+  const [zones, setZones] = useState<DeliveryZone[]>([]);
   const [saveZonesLoading, setSaveZonesLoading] = useState(false);
   const [zonesSaved, setZonesSaved] = useState(false);
+  const [zonesError, setZonesError] = useState("");
 
   const token = localStorage.getItem("sweet_delight_token");
 
@@ -63,12 +63,21 @@ export default function ShopOwnerDashboard({ products, onRefreshProducts, onOpen
   const fetchZones = async () => {
     try {
       const res = await fetch("/api/delivery-zones");
+      if (!res.ok) throw new Error("Could not load pickup locations.");
       const data = await res.json();
-      setZones(data.zones || []);
-    } catch {
-      setZones([
-        { name: "Amsterdam", lat: 52.3676, lng: 4.9041, radiusKm: 15 },
-      ]);
+      if (!Array.isArray(data.zones)) throw new Error("The pickup locations response was invalid.");
+      setZones(data.zones.map((zone: DeliveryZone) => ({
+        ...zone,
+        outletName: zone.outletName || `${zone.name} Bakery Outlet`,
+        address: zone.address || (zone.name === "Amsterdam" ? "Prins Hendrikkade 25, 1012 TM Amsterdam" : zone.name),
+        hours: zone.hours || "10:00 AM - 01:00 PM (All days)",
+        phone: zone.phone || "+31 20 555 0199",
+        visibleToCustomers: zone.visibleToCustomers ?? zone.name.trim().toLowerCase() === "amsterdam",
+      })));
+      setZonesError("");
+    } catch (error) {
+      console.error("Failed to load pickup locations", error);
+      setZonesError(error instanceof Error ? error.message : "Could not load pickup locations.");
     }
   };
 
@@ -114,8 +123,9 @@ export default function ShopOwnerDashboard({ products, onRefreshProducts, onOpen
 
   const handleSaveZones = async () => {
     setSaveZonesLoading(true);
+    setZonesError("");
     try {
-      await fetch("/api/delivery-zones", {
+      const res = await fetch("/api/delivery-zones", {
         method: "PUT",
         headers: {
           "Content-Type": "application/json",
@@ -123,19 +133,49 @@ export default function ShopOwnerDashboard({ products, onRefreshProducts, onOpen
         },
         body: JSON.stringify({ zones }),
       });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Failed to save pickup locations.");
+      setZones(data.zones);
+      onRefreshProducts();
       setZonesSaved(true);
       setTimeout(() => setZonesSaved(false), 2500);
-    } catch (e) {
-      console.error("Failed to save zones", e);
+    } catch (error) {
+      console.error("Failed to save pickup locations", error);
+      setZonesError(error instanceof Error ? error.message : "Failed to save pickup locations.");
     } finally {
       setSaveZonesLoading(false);
     }
   };
 
-  const handleZoneChange = (idx: number, field: string, value: string | number) => {
+  const handleZoneChange = (idx: number, field: keyof DeliveryZone, value: string | number | boolean) => {
     setZones((prev) =>
       prev.map((z, i) => (i === idx ? { ...z, [field]: value } : z))
     );
+  };
+
+  const handleAddZone = () => {
+    setZones((prev) => [
+      ...prev,
+      {
+        id: `outlet_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
+        name: "",
+        outletName: "",
+        address: "",
+        lat: 52.3676,
+        lng: 4.9041,
+        radiusKm: 15,
+        hours: "10:00 AM - 01:00 PM (All days)",
+        phone: "+31 20 555 0199",
+        visibleToCustomers: true,
+      },
+    ]);
+    setZonesError("");
+    setZonesSaved(false);
+  };
+
+  const handleDeleteZone = (idx: number) => {
+    setZones((prev) => prev.filter((_, i) => i !== idx));
+    setZonesSaved(false);
   };
 
   const todayStr = new Date().toISOString().split("T")[0];
@@ -307,47 +347,122 @@ export default function ShopOwnerDashboard({ products, onRefreshProducts, onOpen
       {/* Delivery Zones Tab */}
       {activeTab === "zones" && (
         <div className="bg-white border border-amber-100 rounded-2xl p-5 space-y-4">
-          <div>
-            <h3 className="font-serif font-bold text-amber-950 mb-1">{t("shop_delivery_zones")}</h3>
-            <p className="text-xs text-amber-600">
-              Configure the 3 cities where Namaste Cake delivers. Set the city name, GPS coordinates, and service radius.
-            </p>
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <h3 className="font-serif font-bold text-amber-950 mb-1">{t("shop_delivery_zones")}</h3>
+              <p className="text-xs text-amber-600">
+                Manage pickup locations. Only locations marked visible appear at checkout and on the contact page.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={handleAddZone}
+              className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-bold rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-900 transition-colors cursor-pointer"
+            >
+              <Plus size={14} /> Add Location
+            </button>
           </div>
 
+          {zones.length === 0 && (
+            <p className="rounded-xl border border-dashed border-amber-300 bg-amber-50 p-4 text-xs text-amber-700">
+              No pickup locations configured. Add a location to make it available to customers.
+            </p>
+          )}
+
           {zones.map((zone, idx) => (
-            <div key={idx} className="p-4 bg-amber-50 border border-amber-200 rounded-xl space-y-3">
-              <p className="text-xs font-bold text-amber-900 uppercase tracking-wide">{t("shop_city_label")} {idx + 1}</p>
-              <div className="grid grid-cols-2 gap-2">
-                <div className="col-span-2">
-                  <label className="block text-[11px] text-amber-700 font-semibold mb-1">City Name</label>
+            <div key={zone.id || `${zone.name}-${idx}`} className="p-4 bg-amber-50 border border-amber-200 rounded-xl space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-xs font-bold text-amber-900 uppercase tracking-wide">Pickup Location {idx + 1}</p>
+                <button
+                  type="button"
+                  onClick={() => handleDeleteZone(idx)}
+                  aria-label={`Delete pickup location ${zone.outletName || zone.name || idx + 1}`}
+                  className="inline-flex items-center gap-1 px-2.5 py-1.5 text-[11px] font-semibold rounded-lg border border-red-200 bg-white text-red-700 hover:bg-red-50 transition-colors cursor-pointer"
+                >
+                  <Trash2 size={13} /> Delete
+                </button>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <div>
+                  <label className="block text-[11px] text-amber-700 font-semibold mb-1">Outlet Name</label>
+                  <input
+                    type="text"
+                    value={zone.outletName || ""}
+                    onChange={(e) => handleZoneChange(idx, "outletName", e.target.value)}
+                    placeholder="Amsterdam Central Bakery Outlet"
+                    className="w-full px-3 py-2 text-xs border border-amber-300 rounded-xl bg-white focus:outline-none focus:border-pink-400 text-amber-950 font-semibold"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] text-amber-700 font-semibold mb-1">City</label>
                   <input
                     type="text"
                     value={zone.name}
                     onChange={(e) => handleZoneChange(idx, "name", e.target.value)}
                     placeholder={t("shop_city_placeholder")}
-                    className="w-full px-3 py-2 text-xs border border-amber-300 rounded-xl bg-white focus:outline-none focus:border-pink-400 text-amber-950 font-semibold"
-                  />
-                </div>
-                <div>
-                  <label className="block text-[11px] text-amber-700 font-semibold mb-1">Latitude</label>
-                  <input
-                    type="number"
-                    step="0.0001"
-                    value={zone.lat}
-                    onChange={(e) => handleZoneChange(idx, "lat", parseFloat(e.target.value))}
                     className="w-full px-3 py-2 text-xs border border-amber-300 rounded-xl bg-white focus:outline-none focus:border-pink-400 text-amber-950"
                   />
                 </div>
                 <div>
-                  <label className="block text-[11px] text-amber-700 font-semibold mb-1">Longitude</label>
+                  <label className="block text-[11px] text-amber-700 font-semibold mb-1">Address</label>
                   <input
-                    type="number"
-                    step="0.0001"
-                    value={zone.lng}
-                    onChange={(e) => handleZoneChange(idx, "lng", parseFloat(e.target.value))}
+                    type="text"
+                    value={zone.address || ""}
+                    onChange={(e) => handleZoneChange(idx, "address", e.target.value)}
+                    placeholder="Street address and postal code"
                     className="w-full px-3 py-2 text-xs border border-amber-300 rounded-xl bg-white focus:outline-none focus:border-pink-400 text-amber-950"
                   />
                 </div>
+                <div>
+                  <label className="block text-[11px] text-amber-700 font-semibold mb-1">Phone</label>
+                  <input
+                    type="tel"
+                    value={zone.phone || ""}
+                    onChange={(e) => handleZoneChange(idx, "phone", e.target.value)}
+                    className="w-full px-3 py-2 text-xs border border-amber-300 rounded-xl bg-white focus:outline-none focus:border-pink-400 text-amber-950"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] text-amber-700 font-semibold mb-1">Opening Hours</label>
+                  <input
+                    type="text"
+                    value={zone.hours || ""}
+                    onChange={(e) => handleZoneChange(idx, "hours", e.target.value)}
+                    placeholder="10:00 AM - 01:00 PM (All days)"
+                    className="w-full px-3 py-2 text-xs border border-amber-300 rounded-xl bg-white focus:outline-none focus:border-pink-400 text-amber-950"
+                  />
+                </div>
+                <div className="grid grid-cols-2 gap-2">
+                  <div>
+                    <label className="block text-[11px] text-amber-700 font-semibold mb-1">Latitude</label>
+                    <input
+                      type="number"
+                      step="0.0001"
+                      value={zone.lat}
+                      onChange={(e) => handleZoneChange(idx, "lat", parseFloat(e.target.value))}
+                      className="w-full px-3 py-2 text-xs border border-amber-300 rounded-xl bg-white focus:outline-none focus:border-pink-400 text-amber-950"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] text-amber-700 font-semibold mb-1">Longitude</label>
+                    <input
+                      type="number"
+                      step="0.0001"
+                      value={zone.lng}
+                      onChange={(e) => handleZoneChange(idx, "lng", parseFloat(e.target.value))}
+                      className="w-full px-3 py-2 text-xs border border-amber-300 rounded-xl bg-white focus:outline-none focus:border-pink-400 text-amber-950"
+                    />
+                  </div>
+                </div>
+                <label className="col-span-2 flex items-center gap-2 rounded-lg border border-amber-200 bg-white px-3 py-2 text-xs font-semibold text-amber-900">
+                  <input
+                    type="checkbox"
+                    checked={zone.visibleToCustomers === true}
+                    onChange={(e) => handleZoneChange(idx, "visibleToCustomers", e.target.checked)}
+                    className="accent-pink-600"
+                  />
+                  Show this location to customers
+                </label>
                 <div className="col-span-2">
                   <label className="block text-[11px] text-amber-700 font-semibold mb-1">
                     Service Radius (km): <strong>{zone.radiusKm} km</strong>
@@ -364,6 +479,12 @@ export default function ShopOwnerDashboard({ products, onRefreshProducts, onOpen
               </div>
             </div>
           ))}
+
+          {zonesError && (
+            <p role="alert" className="rounded-xl border border-red-200 bg-red-50 p-3 text-xs font-semibold text-red-800">
+              {zonesError}
+            </p>
+          )}
 
           <button
             onClick={handleSaveZones}

@@ -4,20 +4,25 @@ import { Product } from "../types";
 import { useLanguage } from "../context/LanguageContext";
 import { getLocalizedProductName, getLocalizedProductDesc } from "../utils/productTranslation";
 import { InquiryPage } from "./InquiryPage";
+import { PickupOutlet } from "./StorePickupMap";
 
 interface ShowcaseLandingProps {
   products: Product[];
+  pickupOutlets: PickupOutlet[];
   onNavigateToBrowse: () => void;
   onNavigateToBuilder: () => void;
 }
 
 export const ShowcaseLanding: React.FC<ShowcaseLandingProps> = ({
   products,
+  pickupOutlets,
   onNavigateToBrowse,
   onNavigateToBuilder,
 }) => {
   const { lang } = useLanguage();
   const isNl = lang === "nl";
+  const pickupCities = pickupOutlets.map((outlet) => outlet.city).join(", ");
+  const pickupLocationText = pickupCities || (isNl ? "een beschikbare locatie" : "an available location");
 
   const [galleryFilter, setGalleryFilter] = useState<string>("All");
   const [openFaq, setOpenFaq] = useState<number | null>(0);
@@ -44,7 +49,7 @@ export const ShowcaseLanding: React.FC<ShowcaseLandingProps> = ({
         },
         {
           q: "Hoe werkt het afhalen in de winkel?",
-          a: "U kunt uw vers gebakken taart dagelijks tussen 10:00 en 13:00 uur afhalen bij onze boetiek in Amsterdam.",
+          a: `U kunt uw vers gebakken taart dagelijks ophalen bij onze vestiging(en) in ${pickupLocationText}.`,
         },
         {
           q: "Kan ik een eigen taartontwerp of voorbeeldfoto insturen?",
@@ -62,7 +67,7 @@ export const ShowcaseLanding: React.FC<ShowcaseLandingProps> = ({
         },
         {
           q: "How does storefront pickup work?",
-          a: "You can collect your freshly baked cake daily between 10:00 AM and 1:00 PM from our Amsterdam boutique.",
+          a: `You can collect your freshly baked cake daily from our pickup location(s) in ${pickupLocationText}.`,
         },
         {
           q: "Can I share my own inspiration photo for a custom cake?",
@@ -331,8 +336,8 @@ export const ShowcaseLanding: React.FC<ShowcaseLandingProps> = ({
               num: "02",
               title: isNl ? "Kies Ophaaldatum" : "Select Pickup Date",
               desc: isNl
-                ? "Kies uw gewenste ophaaldatum bij onze vestiging in Amsterdam."
-                : "Pick your preferred pickup date at our Amsterdam boutique.",
+                ? `Kies uw gewenste ophaaldatum bij een van onze vestigingen in ${pickupLocationText}.`
+                : `Pick your preferred pickup date at one of our locations in ${pickupLocationText}.`,
             },
             {
               num: "03",
@@ -430,7 +435,7 @@ export const ShowcaseLanding: React.FC<ShowcaseLandingProps> = ({
 
       {/* CONTACT / INQUIRY SECTION */}
       <div id="contact" className="pt-4 scroll-mt-32">
-        <InquiryPage />
+        <InquiryPage outlets={pickupOutlets} />
       </div>
 
       {/* GALLERY LIGHTBOX MODAL */}

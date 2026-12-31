@@ -27,7 +27,7 @@ export const translations = {
     top_notice_bento_hint: "🧁 Bento / Off-the-shelf cakes ready with 24 hours advance notice.",
 
     // Allergy Banner
-    allergy_banner: "⚠️ Allergy Alert: Our products may contain nuts, gluten, dairy, and eggs. Please inform us of any allergies when placing your order.",
+    allergy_banner: "⚠️ Allergy Alert: Our products may contain gluten and dairy; eggs may also be present. Please inform us of any allergies when placing your order.",
     allergy_banner_close: "Dismiss",
 
     // Booking notice
@@ -37,7 +37,8 @@ export const translations = {
 
     // Pickup fulfillment
     pickup_title: "Storefront Pickup (All Days 10:00 AM – 1:00 PM)",
-    pickup_subtitle: "Collect your fresh cake from our Amsterdam boutique.",
+    pickup_subtitle: "Collect your fresh cake from your selected pickup location.",
+    pickup_no_locations: "No pickup locations are currently available.",
     pickup_only_badge: "Storefront Pickup Only (Delivery Currently Paused)",
     pickup_time_slot_label: "Pickup Time Window",
     pickup_time_slot_value: "10:00 AM - 01:00 PM (All days)",
@@ -147,7 +148,7 @@ export const translations = {
 
     chatbot_ans_advance: "📅 Standard Custom Designs require at least 48 hours notice. Larger Celebration Cakes require 14 days (2 weeks). Off-the-shelf Bento cakes require 24 hours advance order.",
     chatbot_ans_hours: "⏰ We are open all days of the week! Store pickup hours are 10:00 AM – 1:00 PM (Monday through Sunday).",
-    chatbot_ans_pickup: "🏪 Storefront pickup is available at our Amsterdam Central boutique. Home delivery is currently paused.",
+    chatbot_ans_pickup: "🏪 Storefront pickup is available at the locations listed at checkout. Home delivery is currently paused.",
     chatbot_ans_allergens: "🌱 We bake delicious Eggless, Nut-Free, Dairy-Free, and Gluten-Free cakes. Please always specify your allergies in the order notes!",
 
     // Footer
@@ -398,7 +399,7 @@ export const translations = {
     top_notice_bento_hint: "🧁 Bento / kant-en-klare taarten klaar met 24 uur vooraf bestellen.",
 
     // Allergy Banner
-    allergy_banner: "⚠️ Allergiewaarschuwing: Onze producten kunnen noten, gluten, zuivel en eieren bevatten. Informeer ons altijd over uw allergieën bij het plaatsen van een bestelling.",
+    allergy_banner: "⚠️ Allergiewaarschuwing: Onze producten kunnen gluten en zuivel bevatten; ook kunnen er eieren aanwezig zijn. Informeer ons bij uw bestelling over eventuele allergieën.",
     allergy_banner_close: "Sluiten",
 
     // Booking notice
@@ -408,7 +409,8 @@ export const translations = {
 
     // Pickup fulfillment
     pickup_title: "Afhalen in de Winkel (Alle Dagen 10:00 – 13:00 uur)",
-    pickup_subtitle: "Haal uw verse taart op bij onze boetiek in Amsterdam.",
+    pickup_subtitle: "Haal uw verse taart op bij de door u gekozen locatie.",
+    pickup_no_locations: "Er zijn momenteel geen ophaallocaties beschikbaar.",
     pickup_only_badge: "Alleen Afhalen in Winkel (Bezorging Momenteel Gepauzeerd)",
     pickup_time_slot_label: "Ophaal Tijdvak",
     pickup_time_slot_value: "10:00 - 13:00 uur (Alle dagen)",
@@ -518,7 +520,7 @@ export const translations = {
 
     chatbot_ans_advance: "📅 Standaard op maat gemaakte taarten vereisen minimaal 48 uur van tevoren. Grote feesttaarten vereisen 14 dagen (2 weken). Bento-taarten vereisen 24 uur vooraf.",
     chatbot_ans_hours: "⏰ Wij zijn alle dagen van de week geopend! Ophaaluren in de winkel zijn van 10:00 tot 13:00 uur (maandag t/m zondag).",
-    chatbot_ans_pickup: "🏪 U kunt uw bestelling afhalen bij onze boetiek in Amsterdam Centraal. Thuisbezorging is momenteel gepauzeerd.",
+    chatbot_ans_pickup: "🏪 U kunt uw bestelling ophalen bij de locaties die bij het afrekenen worden weergegeven. Thuisbezorging is momenteel gepauzeerd.",
     chatbot_ans_allergens: "🌱 Wij bakken heerlijke eivrije, notenvrije, zuivelvrije en glutenvrije opties. Vermeld eventuele allergieën altijd in de bestelnotities!",
 
     // Footer

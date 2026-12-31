@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { EmailDelivery } from "./types";
+import { EmailDelivery, Order } from "./types";
 import {
+  enqueueOrderDeliveredEmail,
+  enqueueOrderPlacedEmails,
   enqueuePasswordResetEmail,
   enqueueRegistrationEmail,
   EmailDeliveryStore,
@@ -25,6 +27,26 @@ function createStore(deliveries: EmailDelivery[]): EmailDeliveryStore {
   };
 }
 
+function createOrder(): Order {
+  return {
+    id: "ORD-1234",
+    checkoutRequestId: "checkout-request-1234",
+    customerId: "guest-1234",
+    customerName: "Casey",
+    customerPhone: "+31 6 12345678",
+    customerEmail: "customer@example.com",
+    guestEmail: "customer@example.com",
+    items: [],
+    deliveryType: "pickup",
+    deliveryDateTime: "2026-12-31T10:00:00.000Z",
+    status: "Received",
+    paymentMethod: "payment_link",
+    totalPrice: 15,
+    createdAt: "2026-12-30T10:00:00.000Z",
+    callbackRequested: false,
+  };
+}
+
 test("registration notification escapes user data and includes HTML and text", () => {
   const template = registrationAdminTemplate({
     storeName: "Cake Shop",
@@ -36,6 +58,39 @@ test("registration notification escapes user data and includes HTML and text", (
   assert.equal(template.html.includes(`<img src=x`), false);
   assert.equal(template.html.includes("&lt;img src=x"), true);
   assert.match(template.text, /customer@example\.com/);
+});
+
+test("order placement queues one customer receipt for payment-link orders", () => {
+  const deliveries: EmailDelivery[] = [];
+  const order = createOrder();
+
+  const deliveryIds = enqueueOrderPlacedEmails(deliveries, order, order.customerEmail || "");
+  const duplicateDeliveryIds = enqueueOrderPlacedEmails(deliveries, order, order.customerEmail || "");
+  const customerDelivery = deliveries.find((delivery) => delivery.eventType === "order-customer");
+
+  assert.ok(customerDelivery);
+  assert.equal(customerDelivery.recipient, "customer@example.com");
+  assert.match(customerDelivery.text, /Order number: ORD-1234/);
+  assert.deepEqual(duplicateDeliveryIds, deliveryIds);
+  assert.equal(deliveries.filter((delivery) => delivery.eventType === "order-customer").length, 1);
+});
+
+test("marking an order delivered queues one customer delivery notification", () => {
+  const deliveries: EmailDelivery[] = [];
+  const order = createOrder();
+
+  const deliveryId = enqueueOrderDeliveredEmail(deliveries, order, order.customerEmail || "");
+  const duplicateDeliveryId = enqueueOrderDeliveredEmail(deliveries, order, order.customerEmail || "");
+  const delivery = deliveries.find((item) => item.id === deliveryId);
+
+  assert.ok(deliveryId);
+  assert.equal(duplicateDeliveryId, deliveryId);
+  assert.ok(delivery);
+  assert.equal(delivery.eventType, "delivered-customer");
+  assert.equal(delivery.recipient, "customer@example.com");
+  assert.match(delivery.subject, /ORD-1234 delivered/);
+  assert.match(delivery.text, /marked as delivered/);
+  assert.equal(deliveries.length, 1);
 });
 
 test("inquiry notification renders reference photos and rejects unsafe photo URLs", () => {

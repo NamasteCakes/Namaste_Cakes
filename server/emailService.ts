@@ -4,6 +4,7 @@ import {
   inquiryAdminTemplate,
   orderPlacedAdminTemplate,
   orderPlacedCustomerTemplate,
+  orderDeliveredTemplate,
   passwordResetTemplate,
   orderReadyTemplate,
   registrationAdminTemplate,
@@ -164,6 +165,35 @@ export function enqueueOrderReadyEmail(
     });
   } catch (error) {
     console.error("[Email] Could not queue order-ready notification:", error);
+    return null;
+  }
+}
+
+export function enqueueOrderDeliveredEmail(
+  deliveries: EmailDelivery[],
+  order: Order,
+  customerEmail: string,
+): string | null {
+  try {
+    if (!customerEmail.trim()) return null;
+
+    const eventId = order.checkoutRequestId || order.id;
+    const template = orderDeliveredTemplate({
+      storeName: getStoreName(),
+      customerName: order.customerName,
+      orderId: order.id,
+    });
+    return addDelivery(deliveries, {
+      id: `delivered-customer/${eventId}`,
+      eventType: "delivered-customer",
+      recipient: customerEmail,
+      recipientType: "customer",
+      ...template,
+      idempotencyKey: `delivered-customer/${eventId}`,
+      createdAt: new Date().toISOString(),
+    });
+  } catch (error) {
+    console.error("[Email] Could not queue order-delivered notification:", error);
     return null;
   }
 }

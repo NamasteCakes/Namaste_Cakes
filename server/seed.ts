@@ -67,7 +67,18 @@ async function seedAndVerify() {
   );
 
   const deliveryZones = [
-    { name: "Amsterdam", lat: 52.3676, lng: 4.9041, radiusKm: 15 },
+    {
+      id: "outlet_amsterdam",
+      name: "Amsterdam",
+      lat: 52.3676,
+      lng: 4.9041,
+      radiusKm: 15,
+      outletName: "Amsterdam Central Bakery Outlet",
+      address: "Prins Hendrikkade 25, 1012 TM Amsterdam",
+      hours: "10:00 AM - 01:00 PM (All days)",
+      phone: "+31 20 555 0199",
+      visibleToCustomers: true,
+    },
   ];
 
   const replaceCollection = async (name: string, items: any[]) => {

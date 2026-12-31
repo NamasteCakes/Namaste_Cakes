@@ -1,8 +1,13 @@
 import React, { useState } from "react";
 import { Mail, Phone, MapPin, Clock, Send, Upload, X, CheckCircle2, AlertCircle } from "lucide-react";
 import { useLanguage } from "../context/LanguageContext";
+import { PickupOutlet } from "./StorePickupMap";
 
-export const InquiryPage: React.FC = () => {
+interface InquiryPageProps {
+  outlets: PickupOutlet[];
+}
+
+export const InquiryPage: React.FC<InquiryPageProps> = ({ outlets }) => {
   const { lang } = useLanguage();
   const isNl = lang === "nl";
 
@@ -162,7 +167,13 @@ export const InquiryPage: React.FC = () => {
                 <span className="text-[10px] uppercase tracking-[0.12em] text-[#85465b] font-extrabold block mb-1">
                   {isNl ? "Ophaallocaties" : "Storefront Locations"}
                 </span>
-                <p>• Amsterdam Central (Prins Hendrikkade 25, 1012 TM)</p>
+                {outlets.length > 0 ? outlets.map((outlet) => (
+                  <p key={outlet.id}>
+                    • <strong>{outlet.name}</strong> — {outlet.address} ({outlet.hours})
+                  </p>
+                )) : (
+                  <p>{isNl ? "Er zijn momenteel geen ophaallocaties beschikbaar." : "No pickup locations are currently available."}</p>
+                )}
               </div>
             </div>
           </div>

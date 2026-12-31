@@ -148,8 +148,11 @@ export default function App() {
       const outletRes = await fetch("/api/pickup-outlets");
       if (outletRes.ok) {
         const outletData = await outletRes.json();
+        if (!Array.isArray(outletData)) throw new Error("The pickup locations response was invalid.");
         setPickupOutlets(outletData);
-        if (outletData.length > 0) setSelectedOutlet(outletData[0]);
+        setSelectedOutlet((current) =>
+          outletData.find((outlet: PickupOutlet) => outlet.id === current?.id) || outletData[0] || null,
+        );
       }
     } catch (err) {
       console.error("Error loading store configurations:", err);
@@ -407,8 +410,22 @@ export default function App() {
       return;
     }
 
+    if (!selectedOutlet || !pickupOutlets.some((outlet) => outlet.id === selectedOutlet.id)) {
+      setCheckoutError(
+        pickupOutlets.length === 0
+          ? "Store pickup is currently unavailable because no pickup locations are configured."
+          : "Please select an available pickup location.",
+      );
+      return;
+    }
+
     if (!user && isGuestOrder && (!guestName.trim() || !guestPhone.trim())) {
       setCheckoutError("Please provide Guest Name and Phone number to proceed.");
+      return;
+    }
+
+    if (!user && isGuestOrder && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(guestEmail.trim())) {
+      setCheckoutError("Please provide a valid email address to receive your order updates.");
       return;
     }
 
@@ -448,7 +465,7 @@ export default function App() {
       deliveryDateTime,
       deliveryTimeSlot: "10:00 AM - 01:00 PM (All days)",
       deliveryAddress: null,
-      pickupOutlet: selectedOutlet?.name || "Amsterdam Central Flagship Boutique",
+      pickupOutlet: selectedOutlet.name,
       notes: checkoutNotes,
       allergyInfo,
       promoCode: appliedCoupon ? appliedCoupon.code : null,
@@ -456,7 +473,7 @@ export default function App() {
       callbackRequested: cart.some((it) => it.callbackRequested),
       isGuestOrder: !user,
       guestName: user ? user.name : guestName,
-      guestEmail: user ? user.email : guestEmail,
+      guestEmail: user ? user.email : guestEmail.trim(),
       guestPhone: user ? (user.phone || "555-0100") : guestPhone,
     };
 
@@ -532,6 +549,7 @@ export default function App() {
             {(currentTab === "showcase" || currentTab === "inquiry") && (
               <ShowcaseLanding
                 products={products}
+                pickupOutlets={pickupOutlets}
                 onNavigateToBrowse={() => {
                   setCurrentTab("browse");
                   window.scrollTo({ top: 0, behavior: "smooth" });
@@ -788,6 +806,7 @@ export default function App() {
                       />
                       <input
                         type="email"
+                        required
                         placeholder={t("cart_guest_email")}
                         value={guestEmail}
                         onChange={(e) => setGuestEmail(e.target.value)}
@@ -909,7 +928,8 @@ export default function App() {
                       </button>
                       <button
                         onClick={handleCheckout}
-                        className="flex-1 bg-[#57313f] hover:bg-[#85465b] text-white text-xs font-bold py-3 px-3 rounded-full transition cursor-pointer"
+                        disabled={!selectedOutlet || pickupOutlets.length === 0}
+                        className="flex-1 bg-[#57313f] hover:bg-[#85465b] text-white text-xs font-bold py-3 px-3 rounded-full transition cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                       >
                         {t("cart_confirm")} (€{cartTotal.toFixed(2)})
                       </button>

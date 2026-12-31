@@ -171,6 +171,19 @@ export function orderReadyTemplate(data: ReadyEmailData): EmailTemplate {
   };
 }
 
+export function orderDeliveredTemplate(data: ReadyEmailData): EmailTemplate {
+  return {
+    subject: `Order ${data.orderId} delivered - ${data.storeName}`,
+    html: layout(
+      data.storeName,
+      "Your order has been delivered",
+      `<p style="margin:0 0 12px;">Hello ${escapeHtml(data.customerName)}, your order has been marked as delivered.</p>
+       <p style="margin:0;"><strong>Order number:</strong> ${escapeHtml(data.orderId)}</p>`,
+    ),
+    text: `${data.storeName}\nHello ${data.customerName}, your order has been marked as delivered.\n\nOrder number: ${data.orderId}`,
+  };
+}
+
 export function passwordResetTemplate(data: PasswordResetEmailData): EmailTemplate {
   return {
     subject: `Your ${data.storeName} password reset code`,

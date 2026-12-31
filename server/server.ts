@@ -16,6 +16,7 @@ import { hashPassword, needsPasswordHashUpgrade, verifyPassword } from "./passwo
 import { hashResetCode, requirePasswordResetSecret, verifyResetCode } from "./passwordResetCrypto";
 import {
   dispatchEmailById,
+  enqueueOrderDeliveredEmail,
   enqueueInquiryEmail,
   enqueueOrderPlacedEmails,
   enqueueOrderReadyEmail,
@@ -140,13 +141,28 @@ function getInitialDatabase(): DatabaseSchema {
     inventory: DEFAULT_INVENTORY,
     restockRequests: [],
     deliveryZones: [
-      { name: "Amsterdam", lat: 52.3676, lng: 4.9041, radiusKm: 15 },
+      {
+        id: "outlet_amsterdam",
+        name: "Amsterdam",
+        lat: 52.3676,
+        lng: 4.9041,
+        radiusKm: 15,
+        outletName: "Amsterdam Central Bakery Outlet",
+        address: "Prins Hendrikkade 25, 1012 TM Amsterdam",
+        hours: "10:00 AM - 01:00 PM (All days)",
+        phone: "+31 20 555 0199",
+        visibleToCustomers: true,
+      },
     ],
     festivals: DEFAULT_FESTIVALS,
     addons: DEFAULT_ADDONS,
     emailDeliveries: [],
     passwordResetChallenges: [],
   };
+}
+
+function isLocationVisibleToCustomers(zone: DeliveryZone): boolean {
+  return zone.visibleToCustomers ?? zone.name.trim().toLowerCase() === "amsterdam";
 }
 
 // Session Auth Middleware
@@ -765,18 +781,17 @@ app.delete("/api/addons/:id", authenticate, requireRole(["shopowner"]), async (r
 });
 
 app.get("/api/pickup-outlets", (req, res) => {
-  res.json([
-    {
-      id: "outlet_amsterdam",
-      name: "Amsterdam Central Bakery Outlet",
-      address: "Prins Hendrikkade 25, 1012 TM Amsterdam",
-      city: "Amsterdam",
-      lat: 52.3780,
-      lng: 4.8980,
-      hours: "10:00 AM - 01:00 PM (All days)",
-      phone: "+31 20 555 0199"
-    }
-  ]);
+  const db = readDB();
+  res.json((db.deliveryZones || []).filter(isLocationVisibleToCustomers).map((zone) => ({
+    id: zone.id || `outlet_${zone.name.toLowerCase().replace(/[^a-z0-9]+/g, "_")}`,
+    name: zone.outletName || `${zone.name} Bakery Outlet`,
+    address: zone.address || (zone.name === "Amsterdam" ? "Prins Hendrikkade 25, 1012 TM Amsterdam" : zone.name),
+    city: zone.name,
+    lat: zone.lat,
+    lng: zone.lng,
+    hours: zone.hours || "10:00 AM - 01:00 PM (All days)",
+    phone: zone.phone || "+31 20 555 0199",
+  })));
 });
 
 // -------------------------------------------------------------
@@ -786,6 +801,15 @@ app.post("/api/gemini/cake-assistant", (req, res) => {
   const { message = "", lang = "en" } = req.body;
   const lower = message.toLowerCase();
   const isNl = lang === "nl";
+  const pickupLocations = (readDB().deliveryZones || []).filter(isLocationVisibleToCustomers).map((zone) => ({
+    name: zone.outletName || `${zone.name} Bakery Outlet`,
+    address: zone.address || zone.name,
+    hours: zone.hours || "10:00 AM - 01:00 PM (All days)",
+  }));
+  const locationSummary = pickupLocations.length > 0
+    ? pickupLocations.map((location) => `${location.name} (${location.address})`).join(", ")
+    : (isNl ? "er zijn momenteel geen ophaallocaties beschikbaar" : "no pickup locations are currently available");
+  const hoursSummary = pickupLocations.map((location) => `${location.name}: ${location.hours}`).join("; ");
 
   if (
     lower.includes("advance") ||
@@ -829,8 +853,8 @@ app.post("/api/gemini/cake-assistant", (req, res) => {
   ) {
     return res.json({
       text: isNl
-        ? "🏪 Afhalen in de winkel: Thuisbezorging is momenteel stopgezet (alleen ophalen). U kunt uw verse taart dagelijks tussen 10:00 en 13:00 uur ophalen bij onze vestiging in Amsterdam Centraal."
-        : "🏪 Store Pickup: Home delivery is currently paused. Collect your freshly baked cake daily from our Amsterdam Central boutique between 10:00 AM and 1:00 PM."
+        ? `🏪 Afhalen in de winkel: Thuisbezorging is momenteel stopgezet. Beschikbare ophaallocaties: ${locationSummary}. ${hoursSummary}`
+        : `🏪 Store Pickup: Home delivery is currently paused. Available pickup locations: ${locationSummary}. ${hoursSummary}`
     });
   }
 
@@ -868,8 +892,8 @@ app.post("/api/gemini/cake-assistant", (req, res) => {
   // Friendly default
   return res.json({
     text: isNl
-      ? "Namaste! 🙏🧁 Ik ben Muffin van Namaste Cake ('Baked with love'). Wij zijn dagelijks geopend van 10:00 tot 13:00 uur voor afhalen in Amsterdam. Bento-taarten vereisen 24 uur vooraf en maatwerk taarten vereisen 14 dagen. Waarmee kan ik u helpen?"
-      : "Namaste! 🙏🧁 I'm Muffin from Namaste Cake ('Baked with love'). We are open all days from 10:00 AM – 1:00 PM for store pickup in Amsterdam. Bento cakes require 24 hours advance notice, and custom cakes require 14 days. How can I help you?"
+      ? `Namaste! 🙏🧁 Ik ben Muffin van Namaste Cake ('Baked with love'). Beschikbare ophaallocaties: ${locationSummary}. Bento-taarten vereisen 24 uur vooraf en maatwerk taarten vereisen 14 dagen. Waarmee kan ik u helpen?`
+      : `Namaste! 🙏🧁 I'm Muffin from Namaste Cake ('Baked with love'). Available pickup locations: ${locationSummary}. Bento cakes require 24 hours advance notice, and custom cakes require 14 days. How can I help you?`
   });
 });
 
@@ -1032,9 +1056,29 @@ app.post("/api/orders", writeRateLimiter, async (req, res) => {
     return;
   }
 
+  if (
+    deliveryType === "pickup" &&
+    (!pickupOutlet || !(db.deliveryZones || []).some((zone) =>
+      isLocationVisibleToCustomers(zone) &&
+      (zone.outletName || `${zone.name} Bakery Outlet`) === pickupOutlet
+    ))
+  ) {
+    res.status(400).json({ error: "Please select a currently available pickup location." });
+    return;
+  }
+
   // Validate guest order contact info if not logged in
-  if (!user && isGuestOrder && (!guestName || !guestPhone)) {
-    res.status(400).json({ error: "Guest Name and Phone Number are required for guest checkout" });
+  if (
+    !user &&
+    (!isGuestOrder ||
+      typeof guestName !== "string" ||
+      !guestName.trim() ||
+      typeof guestPhone !== "string" ||
+      !guestPhone.trim() ||
+      typeof guestEmail !== "string" ||
+      !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(guestEmail.trim()))
+  ) {
+    res.status(400).json({ error: "Guest name, phone number, and a valid email address are required for guest checkout." });
     return;
   }
 
@@ -1138,7 +1182,7 @@ app.post("/api/orders", writeRateLimiter, async (req, res) => {
   const customerId = user ? user.id : ("guest_" + crypto.randomUUID().slice(0, 8));
   const customerName = user ? user.name : (guestName || "Guest Customer");
   const customerPhone = user ? (user.phone || req.body.customerPhone || "555-0100") : (guestPhone || "555-0100");
-  const customerEmail = user ? user.email : (guestEmail || "");
+  const customerEmail = user ? user.email : (guestEmail || "").trim().toLowerCase();
 
   const hostedItems = await Promise.all(
     pricedItems.map(async (item: any) => {
@@ -1181,7 +1225,7 @@ app.post("/api/orders", writeRateLimiter, async (req, res) => {
     allergyInfo: allergyInfo || "",
     messages: [],
     isGuestOrder: !user,
-    guestEmail: user ? user.email : (guestEmail || ""),
+    guestEmail: customerEmail,
     addonGifts: pricedAddons
   };
 
@@ -1195,10 +1239,7 @@ app.post("/api/orders", writeRateLimiter, async (req, res) => {
   }
 
   db.orders.push(newOrder);
-  const emailIds =
-    paymentMethod === "cash_on_delivery"
-      ? enqueueOrderPlacedEmails(db.emailDeliveries, newOrder, customerEmail)
-      : [];
+  const emailIds = enqueueOrderPlacedEmails(db.emailDeliveries, newOrder, customerEmail);
   writeDB(db);
   for (const emailId of emailIds) {
     dispatchEmailById(emailId);
@@ -1225,6 +1266,7 @@ app.put("/api/orders/:id/status", authenticate, requireRole(["shopowner"]), (req
   }
 
   const wasReady = order.status === "Ready";
+  const wasDelivered = order.status === "Delivered";
   order.status = status as OrderStatus;
   const customerEmail =
     order.customerEmail ||
@@ -1235,8 +1277,16 @@ app.put("/api/orders/:id/status", authenticate, requireRole(["shopowner"]), (req
     status === "Ready" && !wasReady
       ? enqueueOrderReadyEmail(db.emailDeliveries, order, customerEmail)
       : null;
+  const deliveredEmailId =
+    status === "Delivered" && !wasDelivered
+      ? enqueueOrderDeliveredEmail(db.emailDeliveries, order, customerEmail)
+      : null;
+  if (status === "Delivered" && !wasDelivered && !customerEmail) {
+    console.warn(`[Email] Cannot notify customer for delivered order ${order.id}: no email address is available.`);
+  }
   writeDB(db);
   dispatchEmailById(readyEmailId);
+  dispatchEmailById(deliveredEmailId);
   res.json(order);
 });
 
@@ -1564,12 +1614,61 @@ app.get("/api/delivery-zones", (req, res) => {
 
 app.put("/api/delivery-zones", authenticate, requireRole(["shopowner"]), (req, res) => {
   const { zones } = req.body;
-  if (!Array.isArray(zones) || zones.length === 0) {
+  if (!Array.isArray(zones)) {
     res.status(400).json({ error: "An array of delivery zones is required" });
     return;
   }
+
+  const validZones = zones.every((zone) =>
+    zone &&
+    typeof zone.name === "string" &&
+    zone.name.trim().length > 0 &&
+    zone.name.trim().length <= 100 &&
+    typeof zone.outletName === "string" &&
+    zone.outletName.trim().length > 0 &&
+    zone.outletName.trim().length <= 150 &&
+    typeof zone.address === "string" &&
+    zone.address.trim().length > 0 &&
+    zone.address.trim().length <= 250 &&
+    typeof zone.hours === "string" &&
+    zone.hours.trim().length > 0 &&
+    zone.hours.trim().length <= 100 &&
+    typeof zone.phone === "string" &&
+    zone.phone.trim().length > 0 &&
+    zone.phone.trim().length <= 50 &&
+    (zone.visibleToCustomers === undefined || typeof zone.visibleToCustomers === "boolean") &&
+    Number.isFinite(zone.lat) &&
+    zone.lat >= -90 &&
+    zone.lat <= 90 &&
+    Number.isFinite(zone.lng) &&
+    zone.lng >= -180 &&
+    zone.lng <= 180 &&
+    Number.isFinite(zone.radiusKm) &&
+    zone.radiusKm > 0 &&
+    zone.radiusKm <= 500 &&
+    (zone.id === undefined || (typeof zone.id === "string" && zone.id.trim().length > 0 && zone.id.length <= 100))
+  );
+  if (!validZones) {
+    res.status(400).json({ error: "Each location needs a name, outlet name, address, hours, phone, valid coordinates, and a service radius." });
+    return;
+  }
+
   const db = readDB();
-  db.deliveryZones = zones;
+  const ids = zones.map((zone: DeliveryZone) => zone.id).filter(Boolean);
+  if (new Set(ids).size !== ids.length) {
+    res.status(400).json({ error: "Each location must have a unique ID." });
+    return;
+  }
+  db.deliveryZones = zones.map((zone: DeliveryZone) => ({
+    ...zone,
+    id: zone.id || `outlet_${crypto.randomUUID()}`,
+    name: zone.name.trim(),
+    outletName: zone.outletName!.trim(),
+    address: zone.address!.trim(),
+    hours: zone.hours!.trim(),
+    phone: zone.phone!.trim(),
+    visibleToCustomers: zone.visibleToCustomers ?? zone.name.trim().toLowerCase() === "amsterdam",
+  }));
   writeDB(db);
   res.json({ zones: db.deliveryZones });
 });
@@ -1616,7 +1715,7 @@ app.post("/api/gemini/cake-assistant", async (req, res) => {
 You speak both English and Dutch. Always match the language used by the customer.
 
 Key facts about Namaste Cake:
-- Storefront pickup is available only at our Amsterdam Central boutique; home delivery is paused.
+- Storefront pickup is available at the locations listed at checkout; home delivery is paused.
 - All bookings must be placed at least 2 WEEKS in advance
 - We have allergy-friendly options: gluten-free, nut-free, dairy-free, and vegan cakes available
 - Always ask customers about allergies before finalizing recommendations
@@ -1646,7 +1745,7 @@ Do NOT output long developer code.`;
       // Graceful fallback if no API key is set
       const responses = [
         "Namaste! 🙏 For a beautiful celebration, I recommend our Madagascar Vanilla Bean Sponge with Fresh Raspberry Compote and velvety Swiss Meringue Buttercream. Remember, all orders at Namaste Cake must be placed at least 2 weeks in advance! What occasion are we celebrating?",
-        "Namaste! 🎂 A Heart-shaped cake dressed in Cream Cheese Frosting topped with fresh organic berries creates an elegant, rustic look. Storefront pickup is available in Amsterdam — would you like help with your order?",
+        "Namaste! 🎂 A Heart-shaped cake dressed in Cream Cheese Frosting topped with fresh organic berries creates an elegant, rustic look. Storefront pickup locations are listed at checkout — would you like help with your order?",
         "Namaste! 🌱 For guests with dietary needs, our Gluten-Free Almond Vanilla sponge with Whipped Coconut Vanilla Cream is heavenly. Always let us know about any allergies when ordering! Shall we configure your allergy-friendly cake?",
       ];
       const randomResponse = responses[Math.floor(Math.random() * responses.length)];
@@ -1669,7 +1768,7 @@ Do NOT output long developer code.`;
   } catch (error: any) {
     console.error("Gemini API Error:", error);
     res.json({
-      text: "Namaste! 🙏 I'm Priya, your Namaste Cake assistant! I had a slight hiccup, but I'm here to help. Storefront pickup is available in Amsterdam, and custom cake orders require advance notice. How can I help you today?",
+      text: "Namaste! 🙏 I'm Priya, your Namaste Cake assistant! I had a slight hiccup, but I'm here to help. Current storefront pickup locations are listed at checkout, and custom cake orders require advance notice. How can I help you today?",
     });
   }
 });

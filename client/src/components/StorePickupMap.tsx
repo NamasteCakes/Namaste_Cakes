@@ -34,6 +34,11 @@ export const StorePickupMap: React.FC<StorePickupMapProps> = ({
       </h4>
 
       <div className="grid grid-cols-1 gap-2">
+        {outlets.length === 0 && (
+          <p className="rounded-lg bg-white px-3 py-2 text-[11px] text-[#786b6e]">
+            {t("pickup_no_locations")}
+          </p>
+        )}
         {outlets.map((out) => {
           const isSelected = selectedOutletId === out.id || selectedOutletId === out.name;
           return (

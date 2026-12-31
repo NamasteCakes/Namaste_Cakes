@@ -190,11 +190,17 @@ export interface RestockRequest {
 }
 
 export interface DeliveryZone {
+  id?: string;
   name: string;
   name_nl?: string;
   lat: number;
   lng: number;
   radiusKm: number;
+  outletName?: string;
+  address?: string;
+  hours?: string;
+  phone?: string;
+  visibleToCustomers?: boolean;
 }
 
 export interface FestivalEvent {
