@@ -81,6 +81,17 @@ export interface AddonGiftItem {
   image: string;
 }
 
+export interface Inquiry {
+  id: string;
+  name: string;
+  email: string;
+  phone: string;
+  message: string;
+  photos: string[];
+  createdAt: string;
+  status?: "new" | "contacted";
+}
+
 export type OrderStatus = "Received" | "Baking" | "Ready" | "Delivered" | "Completed" | "Cancelled";
 export type OrderStepStatus = "Received" | "Baking" | "Decorating" | "Quality Check" | "Out for Delivery" | "Delivered";
 

@@ -68,8 +68,6 @@ export default function ShopOwnerDashboard({ products, onRefreshProducts, onOpen
     } catch {
       setZones([
         { name: "Amsterdam", lat: 52.3676, lng: 4.9041, radiusKm: 15 },
-        { name: "Utrecht", lat: 52.0907, lng: 5.1214, radiusKm: 12 },
-        { name: "Rotterdam", lat: 51.9244, lng: 4.4777, radiusKm: 12 },
       ]);
     }
   };

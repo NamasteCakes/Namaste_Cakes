@@ -690,6 +690,80 @@ app.get("/api/addons", (req, res) => {
   res.json(db.addons || DEFAULT_ADDONS);
 });
 
+app.post("/api/addons", authenticate, requireRole(["shopowner"]), async (req, res) => {
+  const { name, name_nl, price, image } = req.body || {};
+  const numericPrice = Number(price);
+  if (!String(name || "").trim() || price === undefined || price === null || String(price).trim() === "" ||
+    !Number.isFinite(numericPrice) || numericPrice < 0 || !String(image || "").trim()) {
+    res.status(400).json({ error: "Gift name, a non-negative price, and image are required." });
+    return;
+  }
+
+  const db = readDB();
+  db.addons ||= [...DEFAULT_ADDONS];
+  const addon: AddonGiftItem = {
+    id: `ad_${crypto.randomUUID()}`,
+    name: String(name).trim(),
+    name_nl: String(name_nl || "").trim() || undefined,
+    price: numericPrice,
+    quantity: 1,
+    image: await uploadImageToCloudinary(String(image).trim(), "celebration-gifts"),
+  };
+  db.addons.push(addon);
+  writeDB(db);
+  res.status(201).json(addon);
+});
+
+app.put("/api/addons/:id", authenticate, requireRole(["shopowner"]), async (req, res) => {
+  const db = readDB();
+  db.addons ||= [...DEFAULT_ADDONS];
+  const addonIndex = db.addons.findIndex((addon) => addon.id === req.params.id);
+  if (addonIndex === -1) {
+    res.status(404).json({ error: "Celebration gift not found." });
+    return;
+  }
+
+  const body = req.body || {};
+  const currentAddon = db.addons[addonIndex];
+  const numericPrice = body.price !== undefined ? Number(body.price) : currentAddon.price;
+  const name = body.name !== undefined ? String(body.name).trim() : currentAddon.name;
+  const image = body.image !== undefined ? String(body.image).trim() : currentAddon.image;
+  if (!name || (body.price !== undefined && (body.price === null || String(body.price).trim() === "")) ||
+    !Number.isFinite(numericPrice) || numericPrice < 0 || !image) {
+    res.status(400).json({ error: "Gift name, a non-negative price, and image are required." });
+    return;
+  }
+
+  const uploadedImage = image === currentAddon.image
+    ? image
+    : await uploadImageToCloudinary(image, "celebration-gifts");
+  const updatedAddon: AddonGiftItem = {
+    ...currentAddon,
+    name,
+    name_nl: body.name_nl !== undefined ? String(body.name_nl).trim() || undefined : currentAddon.name_nl,
+    price: numericPrice,
+    image: uploadedImage,
+  };
+  db.addons[addonIndex] = updatedAddon;
+  writeDB(db);
+  res.json(updatedAddon);
+});
+
+app.delete("/api/addons/:id", authenticate, requireRole(["shopowner"]), async (req, res) => {
+  const db = readDB();
+  db.addons ||= [...DEFAULT_ADDONS];
+  const addon = db.addons.find((item) => item.id === req.params.id);
+  if (!addon) {
+    res.status(404).json({ error: "Celebration gift not found." });
+    return;
+  }
+
+  db.addons = db.addons.filter((item) => item.id !== req.params.id);
+  writeDB(db);
+  if (addon.image.includes("res.cloudinary.com")) await deleteImageFromCloudinary(addon.image);
+  res.json({ success: true });
+});
+
 app.get("/api/pickup-outlets", (req, res) => {
   res.json([
     {
@@ -701,26 +775,6 @@ app.get("/api/pickup-outlets", (req, res) => {
       lng: 4.8980,
       hours: "10:00 AM - 01:00 PM (All days)",
       phone: "+31 20 555 0199"
-    },
-    {
-      id: "outlet_utrecht",
-      name: "Utrecht City Canal Boutique",
-      address: "Oudegracht 112, 3511 AP Utrecht",
-      city: "Utrecht",
-      lat: 52.0907,
-      lng: 5.1214,
-      hours: "10:00 AM - 01:00 PM (All days)",
-      phone: "+31 30 555 0188"
-    },
-    {
-      id: "outlet_rotterdam",
-      name: "Rotterdam Plaza Boutique",
-      address: "Lijnbaan 78, 3012 EK Rotterdam",
-      city: "Rotterdam",
-      lat: 51.9225,
-      lng: 4.4792,
-      hours: "10:00 AM - 01:00 PM (All days)",
-      phone: "+31 10 555 0177"
     }
   ]);
 });
@@ -775,8 +829,8 @@ app.post("/api/gemini/cake-assistant", (req, res) => {
   ) {
     return res.json({
       text: isNl
-        ? "🏪 Afhalen in de winkel: Thuisbezorging is momenteel stopgezet (alleen ophalen). U kunt uw verse taart afhalen bij onze filialen in Amsterdam Centraal, Utrecht Centrum of Rotterdam Plaza tussen 10:00 en 13:00 uur."
-        : "🏪 Store Pickup: Home delivery is currently removed (pickup only). You can collect your freshly baked cake at our Amsterdam Central, Utrecht City, or Rotterdam Plaza boutiques between 10:00 AM and 1:00 PM."
+        ? "🏪 Afhalen in de winkel: Thuisbezorging is momenteel stopgezet (alleen ophalen). U kunt uw verse taart dagelijks tussen 10:00 en 13:00 uur ophalen bij onze vestiging in Amsterdam Centraal."
+        : "🏪 Store Pickup: Home delivery is currently paused. Collect your freshly baked cake daily from our Amsterdam Central boutique between 10:00 AM and 1:00 PM."
     });
   }
 
@@ -814,8 +868,8 @@ app.post("/api/gemini/cake-assistant", (req, res) => {
   // Friendly default
   return res.json({
     text: isNl
-      ? "Namaste! 🙏🧁 Ik ben Muffin van Namaste Cake ('Baked with love'). Wij zijn dagelijks geopend van 10:00 tot 13:00 uur voor afhalen in Amsterdam, Utrecht en Rotterdam. Bento-taarten vereisen 24 uur vooraf en maatwerk taarten vereisen 14 dagen. Waarmee kan ik u helpen?"
-      : "Namaste! 🙏🧁 I'm Muffin from Namaste Cake ('Baked with love'). We are open all days from 10:00 AM – 1:00 PM for store pickup in Amsterdam, Utrecht, and Rotterdam. Bento cakes require 24 hours advance notice, and custom cakes require 14 days. How can I help you?"
+      ? "Namaste! 🙏🧁 Ik ben Muffin van Namaste Cake ('Baked with love'). Wij zijn dagelijks geopend van 10:00 tot 13:00 uur voor afhalen in Amsterdam. Bento-taarten vereisen 24 uur vooraf en maatwerk taarten vereisen 14 dagen. Waarmee kan ik u helpen?"
+      : "Namaste! 🙏🧁 I'm Muffin from Namaste Cake ('Baked with love'). We are open all days from 10:00 AM – 1:00 PM for store pickup in Amsterdam. Bento cakes require 24 hours advance notice, and custom cakes require 14 days. How can I help you?"
   });
 });
 
@@ -1562,7 +1616,7 @@ app.post("/api/gemini/cake-assistant", async (req, res) => {
 You speak both English and Dutch. Always match the language used by the customer.
 
 Key facts about Namaste Cake:
-- We deliver to 3 cities: Amsterdam, Utrecht, and Rotterdam (within ~12-15 km radius of city center)
+- Storefront pickup is available only at our Amsterdam Central boutique; home delivery is paused.
 - All bookings must be placed at least 2 WEEKS in advance
 - We have allergy-friendly options: gluten-free, nut-free, dairy-free, and vegan cakes available
 - Always ask customers about allergies before finalizing recommendations
@@ -1592,7 +1646,7 @@ Do NOT output long developer code.`;
       // Graceful fallback if no API key is set
       const responses = [
         "Namaste! 🙏 For a beautiful celebration, I recommend our Madagascar Vanilla Bean Sponge with Fresh Raspberry Compote and velvety Swiss Meringue Buttercream. Remember, all orders at Namaste Cake must be placed at least 2 weeks in advance! What occasion are we celebrating?",
-        "Namaste! 🎂 A Heart-shaped cake dressed in Cream Cheese Frosting topped with fresh organic berries creates an elegant, rustic look. We deliver to Amsterdam, Utrecht, and Rotterdam — would you like to check if we deliver to your area?",
+        "Namaste! 🎂 A Heart-shaped cake dressed in Cream Cheese Frosting topped with fresh organic berries creates an elegant, rustic look. Storefront pickup is available in Amsterdam — would you like help with your order?",
         "Namaste! 🌱 For guests with dietary needs, our Gluten-Free Almond Vanilla sponge with Whipped Coconut Vanilla Cream is heavenly. Always let us know about any allergies when ordering! Shall we configure your allergy-friendly cake?",
       ];
       const randomResponse = responses[Math.floor(Math.random() * responses.length)];
@@ -1615,7 +1669,7 @@ Do NOT output long developer code.`;
   } catch (error: any) {
     console.error("Gemini API Error:", error);
     res.json({
-      text: "Namaste! 🙏 I'm Priya, your Namaste Cake assistant! I had a slight hiccup, but I'm here to help. Remember: all orders must be placed 2 weeks in advance, and we deliver to Amsterdam, Utrecht, and Rotterdam. How can I help you today?",
+      text: "Namaste! 🙏 I'm Priya, your Namaste Cake assistant! I had a slight hiccup, but I'm here to help. Storefront pickup is available in Amsterdam, and custom cake orders require advance notice. How can I help you today?",
     });
   }
 });
@@ -1757,13 +1811,14 @@ app.post("/api/inquiries", writeRateLimiter, async (req, res) => {
   const uploadedPhotos = await uploadImagesToCloudinary(rawPhotos, "inquiries");
 
   const inquiry: Inquiry = {
-    id: `INQ-${Date.now()}`,
+    id: `INQ-${crypto.randomUUID()}`,
     name: String(name).trim(),
     email: String(email).trim(),
     phone: String(phone).trim(),
     message: String(message).trim(),
     photos: uploadedPhotos,
     createdAt: new Date().toISOString(),
+    status: "new",
   };
 
   const db = readDB();
@@ -1785,6 +1840,41 @@ app.post("/api/inquiries", writeRateLimiter, async (req, res) => {
 app.get("/api/inquiries", authenticate, requireRole(["shopowner"]), (req, res) => {
   const db = readDB();
   res.json(db.inquiries || []);
+});
+
+app.put("/api/inquiries/:id", authenticate, requireRole(["shopowner"]), (req, res) => {
+  const status = req.body?.status;
+  if (status !== "new" && status !== "contacted") {
+    res.status(400).json({ error: "Inquiry status must be new or contacted." });
+    return;
+  }
+
+  const db = readDB();
+  const inquiry = (db.inquiries || []).find((item) => item.id === req.params.id);
+  if (!inquiry) {
+    res.status(404).json({ error: "Inquiry not found." });
+    return;
+  }
+
+  inquiry.status = status;
+  writeDB(db);
+  res.json(inquiry);
+});
+
+app.delete("/api/inquiries/:id", authenticate, requireRole(["shopowner"]), async (req, res) => {
+  const db = readDB();
+  const inquiry = (db.inquiries || []).find((item) => item.id === req.params.id);
+  if (!inquiry) {
+    res.status(404).json({ error: "Inquiry not found." });
+    return;
+  }
+
+  db.inquiries = (db.inquiries || []).filter((item) => item.id !== req.params.id);
+  writeDB(db);
+  await Promise.all((inquiry.photos || []).map((photo) =>
+    photo.includes("res.cloudinary.com") ? deleteImageFromCloudinary(photo) : Promise.resolve(false),
+  ));
+  res.json({ success: true });
 });
 
 app.get("/api/health", (_req, res) => {

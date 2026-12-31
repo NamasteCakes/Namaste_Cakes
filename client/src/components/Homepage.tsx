@@ -31,7 +31,7 @@ export default function Homepage({ homepageContent, products, onNavigateToBuilde
     },
     {
       name: "Marcus Green",
-      role: lang === "nl" ? "Vader (Utrecht)" : "Birthday Dad (Utrecht)",
+      role: lang === "nl" ? "Vader" : "Birthday Dad",
       text: lang === "nl"
         ? "De eivrije bento taart voor de verjaardag van onze dochter was fantastisch. Heerlijke chocoladesmaak en perfect binnen 24 uur opgehaald. Namaste Cake is een echte aanrader!"
         : "The eggless bento cake we ordered for our daughter's birthday was fantastic. Finding eggless and allergen-safe options that taste this rich and decadent is usually impossible. Highly recommend Namaste Cake!",
@@ -39,7 +39,7 @@ export default function Homepage({ homepageContent, products, onNavigateToBuilde
     },
     {
       name: "Helena Rostova",
-      role: lang === "nl" ? "Evenementen Planner (Rotterdam)" : "Gourmet Event Planner (Rotterdam)",
+      role: lang === "nl" ? "Evenementenplanner" : "Gourmet Event Planner",
       text: lang === "nl"
         ? "Als evenementencoördinator eis ik perfectie. Namaste Cake levert altijd op tijd met liefde gebakken bento-taarten en spectaculaire maatwerk feesttaarten."
         : "As an event coordinator, I require perfection. Namaste Cake delivers pristine, beautifully packaged cupcakes and custom celebration cakes every single time.",
@@ -329,12 +329,11 @@ export default function Homepage({ homepageContent, products, onNavigateToBuilde
             <div className="space-y-1.5">
               <strong className="text-amber-950 flex items-center gap-1.5 font-serif font-bold">
                 <MapPin size={16} className="text-rose-600" />
-                {lang === "nl" ? "Winkel Ophaalfilialen" : "Storefront Pickup Locations"}
+                {lang === "nl" ? "Winkel Ophalen" : "Storefront Pickup"}
               </strong>
               <p className="text-amber-900/70 text-xs leading-relaxed">
-                • Amsterdam Central Outlet<br />
-                • Utrecht City Outlet<br />
-                • Rotterdam Plaza Outlet
+                • Amsterdam Central Bakery Outlet<br />
+                • Prins Hendrikkade 25, 1012 TM Amsterdam
               </p>
             </div>
             <div className="space-y-1.5">

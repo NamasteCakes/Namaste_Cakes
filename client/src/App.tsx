@@ -137,6 +137,12 @@ export default function App() {
       if (addonRes.ok) {
         const addonData = await addonRes.json();
         setAddons(addonData);
+        setSelectedAddons((current) =>
+          current.flatMap((selected) => {
+            const latest = addonData.find((addon: AddonGiftItem) => addon.id === selected.id);
+            return latest ? [{ ...latest, quantity: selected.quantity || 1 }] : [];
+          }),
+        );
       }
 
       const outletRes = await fetch("/api/pickup-outlets");
@@ -603,6 +609,8 @@ export default function App() {
               <AdminDashboard
                 products={products}
                 onRefreshProducts={fetchStoreDetails}
+                addons={addons}
+                onRefreshAddons={fetchStoreDetails}
                 customOptions={customOptions}
                 onRefreshCustomOptions={fetchStoreDetails}
                 homepageContent={homepageContent}

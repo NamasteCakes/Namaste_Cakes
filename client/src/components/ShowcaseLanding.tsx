@@ -44,7 +44,7 @@ export const ShowcaseLanding: React.FC<ShowcaseLandingProps> = ({
         },
         {
           q: "Hoe werkt het afhalen in de winkel?",
-          a: "U kunt uw vers gebakken taart dagelijks tussen 10:00 en 13:00 uur afhalen bij onze winkels in Amsterdam, Utrecht of Rotterdam.",
+          a: "U kunt uw vers gebakken taart dagelijks tussen 10:00 en 13:00 uur afhalen bij onze boetiek in Amsterdam.",
         },
         {
           q: "Kan ik een eigen taartontwerp of voorbeeldfoto insturen?",
@@ -62,7 +62,7 @@ export const ShowcaseLanding: React.FC<ShowcaseLandingProps> = ({
         },
         {
           q: "How does storefront pickup work?",
-          a: "You can collect your freshly baked cake daily between 10:00 AM and 1:00 PM from our Amsterdam, Utrecht, or Rotterdam outlets.",
+          a: "You can collect your freshly baked cake daily between 10:00 AM and 1:00 PM from our Amsterdam boutique.",
         },
         {
           q: "Can I share my own inspiration photo for a custom cake?",
@@ -331,8 +331,8 @@ export const ShowcaseLanding: React.FC<ShowcaseLandingProps> = ({
               num: "02",
               title: isNl ? "Kies Ophaaldatum" : "Select Pickup Date",
               desc: isNl
-                ? "Kies uw gewenste ophaalvestiging in Amsterdam, Utrecht of Rotterdam."
-                : "Pick your preferred date and storefront outlet in Amsterdam, Utrecht, or Rotterdam.",
+                ? "Kies uw gewenste ophaaldatum bij onze vestiging in Amsterdam."
+                : "Pick your preferred pickup date at our Amsterdam boutique.",
             },
             {
               num: "03",

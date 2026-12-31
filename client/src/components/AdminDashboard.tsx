@@ -1,11 +1,13 @@
 import React, { useState, useEffect } from "react";
-import { ShieldAlert, BarChart3, Cake, Palette, Tag, Settings, Users, Plus, Edit2, Trash2, Check, RefreshCw, X, AlertCircle, MessageSquare, Star, Calendar } from "lucide-react";
-import { Product, Coupon, User, CustomCakeOptions, HomepageContent, RestockRequest, OrderStatus } from "../types";
+import { ShieldAlert, BarChart3, Cake, Palette, Tag, Settings, Users, Plus, Edit2, Trash2, Check, RefreshCw, X, AlertCircle, MessageSquare, Star, Calendar, Gift, Inbox, Mail, Phone } from "lucide-react";
+import { Product, Coupon, User, CustomCakeOptions, HomepageContent, RestockRequest, OrderStatus, AddonGiftItem, Inquiry } from "../types";
 import { ImageUploadField } from "./ImageUploadField";
 
 interface AdminDashboardProps {
   products: Product[];
   onRefreshProducts: () => void;
+  addons: AddonGiftItem[];
+  onRefreshAddons: () => void;
   customOptions: CustomCakeOptions;
   onRefreshCustomOptions: () => void;
   homepageContent: HomepageContent;
@@ -25,15 +27,18 @@ interface AnalyticsData {
 export default function AdminDashboard({
   products,
   onRefreshProducts,
+  addons,
+  onRefreshAddons,
   customOptions,
   onRefreshCustomOptions,
   homepageContent,
   onRefreshHomepage,
 }: AdminDashboardProps) {
-  const [activeTab, setActiveTab] = useState<"analytics" | "products" | "customizer" | "coupons" | "homepage" | "users" | "reviews" | "holidays">("analytics");
+  const [activeTab, setActiveTab] = useState<"analytics" | "products" | "gifts" | "inquiries" | "customizer" | "coupons" | "homepage" | "users" | "reviews" | "holidays">("analytics");
   const [analytics, setAnalytics] = useState<AnalyticsData | null>(null);
   const [users, setUsers] = useState<User[]>([]);
   const [restockRequests, setRestockRequests] = useState<RestockRequest[]>([]);
+  const [inquiries, setInquiries] = useState<Inquiry[]>([]);
   const [loading, setLoading] = useState(true);
 
   // CRUD Product Form States
@@ -50,6 +55,15 @@ export default function AdminDashboard({
   const [prodSizes, setProdSizes] = useState("6 inch (serves 8-10), 8 inch (serves 12-16)");
   const [prodAllergens, setProdAllergens] = useState("Wheat/Gluten, Dairy, Eggs");
   const [prodAvailable, setProdAvailable] = useState(true);
+
+  const [editingAddon, setEditingAddon] = useState<AddonGiftItem | null>(null);
+  const [isAddingAddon, setIsAddingAddon] = useState(false);
+  const [addonName, setAddonName] = useState("");
+  const [addonNameNl, setAddonNameNl] = useState("");
+  const [addonPrice, setAddonPrice] = useState(5);
+  const [addonImage, setAddonImage] = useState("");
+  const [addonActionLoading, setAddonActionLoading] = useState(false);
+  const [inquiryActionLoading, setInquiryActionLoading] = useState<string | null>(null);
 
   // Coupons form states
   const [coupons, setCoupons] = useState<Coupon[]>([]);
@@ -166,6 +180,13 @@ export default function AdminDashboard({
       if (stockRes.ok) {
         const sData = await stockRes.json();
         setRestockRequests(sData.restockRequests);
+      }
+
+      const inquiriesRes = await fetch("/api/inquiries", {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (inquiriesRes.ok) {
+        setInquiries(await inquiriesRes.json());
       }
 
     } catch (error) {
@@ -286,6 +307,113 @@ export default function AdminDashboard({
       onRefreshProducts();
     } catch (err: any) {
       alert(err.message);
+    }
+  };
+
+  const resetAddonForm = () => {
+    setEditingAddon(null);
+    setIsAddingAddon(false);
+    setAddonName("");
+    setAddonNameNl("");
+    setAddonPrice(5);
+    setAddonImage("");
+  };
+
+  const handleAddonEdit = (addon: AddonGiftItem) => {
+    setEditingAddon(addon);
+    setIsAddingAddon(true);
+    setAddonName(addon.name);
+    setAddonNameNl(addon.name_nl || "");
+    setAddonPrice(addon.price);
+    setAddonImage(addon.image);
+  };
+
+  const handleAddonSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setAddonActionLoading(true);
+    try {
+      const token = localStorage.getItem("sweet_delight_token");
+      const res = await fetch(editingAddon ? `/api/addons/${editingAddon.id}` : "/api/addons", {
+        method: editingAddon ? "PUT" : "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          name: addonName.trim(),
+          name_nl: addonNameNl.trim(),
+          price: Number(addonPrice),
+          image: addonImage,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Failed to save celebration gift.");
+      resetAddonForm();
+      onRefreshAddons();
+    } catch (err: any) {
+      alert(err.message);
+    } finally {
+      setAddonActionLoading(false);
+    }
+  };
+
+  const handleAddonDelete = async (addon: AddonGiftItem) => {
+    if (!window.confirm(`Delete "${addon.name}" from celebration gifts?`)) return;
+    setAddonActionLoading(true);
+    try {
+      const token = localStorage.getItem("sweet_delight_token");
+      const res = await fetch(`/api/addons/${addon.id}`, {
+        method: "DELETE",
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Failed to delete celebration gift.");
+      onRefreshAddons();
+    } catch (err: any) {
+      alert(err.message);
+    } finally {
+      setAddonActionLoading(false);
+    }
+  };
+
+  const handleInquiryStatus = async (inquiry: Inquiry, status: "new" | "contacted") => {
+    setInquiryActionLoading(inquiry.id);
+    try {
+      const token = localStorage.getItem("sweet_delight_token");
+      const res = await fetch(`/api/inquiries/${inquiry.id}`, {
+        method: "PUT",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({ status }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Failed to update inquiry.");
+      setInquiries((current) => current.map((item) => item.id === inquiry.id ? data : item));
+    } catch (err: any) {
+      alert(err.message);
+    } finally {
+      setInquiryActionLoading(null);
+    }
+  };
+
+  const handleInquiryDelete = async (inquiry: Inquiry) => {
+    if (!window.confirm(`Delete the inquiry from ${inquiry.name}?`)) return;
+    setInquiryActionLoading(inquiry.id);
+    try {
+      const token = localStorage.getItem("sweet_delight_token");
+      const res = await fetch(`/api/inquiries/${inquiry.id}`, {
+        method: "DELETE",
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Failed to delete inquiry.");
+      setInquiries((current) => current.filter((item) => item.id !== inquiry.id));
+    } catch (err: any) {
+      alert(err.message);
+    } finally {
+      setInquiryActionLoading(null);
     }
   };
 
@@ -457,6 +585,8 @@ export default function AdminDashboard({
         {[
           { id: "analytics", label: "Financial Reports", icon: BarChart3 },
           { id: "products", label: "Manage Products", icon: Cake },
+          { id: "gifts", label: "Celebration Gifts", icon: Gift },
+          { id: "inquiries", label: `Inquiry Inbox (${inquiries.filter((inquiry) => inquiry.status !== "contacted").length})`, icon: Inbox },
           { id: "customizer", label: "Cake Builder Rules", icon: Palette },
           { id: "coupons", label: "Promo Coupons", icon: Tag },
           { id: "homepage", label: "Homepage CMS", icon: Settings },
@@ -1336,6 +1466,151 @@ export default function AdminDashboard({
             </table>
           </div>
         </div>
+      )}
+
+      {activeTab === "gifts" && (
+        <section className="space-y-5">
+          <div className="flex flex-wrap justify-between items-center gap-3">
+            <div>
+              <h3 className="font-serif font-bold text-lg text-amber-950">Special Celebration Gifts ({addons.length})</h3>
+              <p className="text-xs text-amber-900/60 mt-1">Manage the gifts customers can add to their cake order.</p>
+            </div>
+            {!isAddingAddon && (
+              <button
+                type="button"
+                onClick={() => {
+                  setEditingAddon(null);
+                  setIsAddingAddon(true);
+                  setAddonName("");
+                  setAddonNameNl("");
+                  setAddonPrice(5);
+                  setAddonImage("");
+                }}
+                className="px-4 py-2 bg-purple-600 hover:bg-purple-700 text-white rounded-xl text-xs font-bold flex items-center gap-1.5 cursor-pointer shadow"
+              >
+                <Plus size={14} /> Add Gift
+              </button>
+            )}
+          </div>
+
+          {isAddingAddon && (
+            <form onSubmit={handleAddonSubmit} className="bg-white border border-amber-100 rounded-3xl p-5 sm:p-6 shadow-sm space-y-4">
+              <div className="flex justify-between items-center">
+                <h4 className="font-serif font-bold text-amber-950">{editingAddon ? "Edit Celebration Gift" : "Add Celebration Gift"}</h4>
+                <button type="button" onClick={resetAddonForm} className="p-1 text-amber-900 hover:bg-amber-50 rounded-full" aria-label="Close gift form">
+                  <X size={18} />
+                </button>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <label className="text-xs font-semibold text-amber-900/70 space-y-1">
+                  Gift name
+                  <input required value={addonName} onChange={(e) => setAddonName(e.target.value)} className="w-full px-3 py-2.5 border border-amber-200 rounded-xl text-amber-950" />
+                </label>
+                <label className="text-xs font-semibold text-amber-900/70 space-y-1">
+                  Gift name (Dutch, optional)
+                  <input value={addonNameNl} onChange={(e) => setAddonNameNl(e.target.value)} className="w-full px-3 py-2.5 border border-amber-200 rounded-xl text-amber-950" />
+                </label>
+                <label className="text-xs font-semibold text-amber-900/70 space-y-1">
+                  Price (€)
+                  <input type="number" min="0" step="0.01" required value={addonPrice} onChange={(e) => setAddonPrice(Number(e.target.value))} className="w-full px-3 py-2.5 border border-amber-200 rounded-xl text-amber-950" />
+                </label>
+                <ImageUploadField label="Gift image" value={addonImage} onChange={setAddonImage} folder="celebration-gifts" />
+              </div>
+              {!addonImage && <p className="text-xs text-rose-600">An image is required to save this gift.</p>}
+              <button type="submit" disabled={addonActionLoading || !addonImage} className="px-5 py-2.5 bg-purple-600 hover:bg-purple-700 disabled:opacity-50 text-white rounded-xl text-xs font-bold cursor-pointer">
+                {addonActionLoading ? "Saving..." : editingAddon ? "Save Changes" : "Add Gift"}
+              </button>
+            </form>
+          )}
+
+          {addons.length === 0 ? (
+            <div className="bg-white border border-amber-100 rounded-3xl p-8 text-center text-sm text-amber-900/60">No celebration gifts have been added yet.</div>
+          ) : (
+            <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
+              {addons.map((addon) => (
+                <article key={addon.id} className="bg-white border border-amber-100 rounded-2xl p-3 flex gap-3 shadow-sm">
+                  <img src={addon.image} alt={addon.name} className="w-20 h-20 object-cover rounded-xl border border-amber-100 shrink-0" />
+                  <div className="flex-1 min-w-0">
+                    <h4 className="font-bold text-sm text-amber-950 line-clamp-2">{addon.name}</h4>
+                    <p className="text-xs text-amber-900/60 mt-1">{addon.name_nl || "Dutch name not set"}</p>
+                    <p className="text-sm font-bold text-amber-800 mt-1">€{addon.price.toFixed(2)}</p>
+                    <div className="flex gap-2 mt-2">
+                      <button type="button" onClick={() => handleAddonEdit(addon)} disabled={addonActionLoading} className="inline-flex items-center gap-1 px-2.5 py-1.5 bg-purple-50 hover:bg-purple-100 text-purple-800 rounded-lg text-[10px] font-bold cursor-pointer disabled:opacity-50">
+                        <Edit2 size={12} /> Edit
+                      </button>
+                      <button type="button" onClick={() => handleAddonDelete(addon)} disabled={addonActionLoading} className="inline-flex items-center gap-1 px-2.5 py-1.5 bg-rose-50 hover:bg-rose-100 text-rose-700 rounded-lg text-[10px] font-bold cursor-pointer disabled:opacity-50">
+                        <Trash2 size={12} /> Delete
+                      </button>
+                    </div>
+                  </div>
+                </article>
+              ))}
+            </div>
+          )}
+        </section>
+      )}
+
+      {activeTab === "inquiries" && (
+        <section className="space-y-4">
+          <div className="flex flex-wrap justify-between items-center gap-3">
+            <div>
+              <h3 className="font-serif font-bold text-lg text-amber-950">Customer Inquiries ({inquiries.length})</h3>
+              <p className="text-xs text-amber-900/60 mt-1">Review reference photos and contact customers directly.</p>
+            </div>
+            <button type="button" onClick={loadData} className="px-3 py-2 bg-white border border-amber-200 rounded-xl text-xs font-bold text-amber-900 hover:bg-amber-50 cursor-pointer flex items-center gap-1.5">
+              <RefreshCw size={13} /> Refresh
+            </button>
+          </div>
+          {inquiries.length === 0 ? (
+            <div className="bg-white border border-amber-100 rounded-3xl p-8 text-center text-sm text-amber-900/60">No customer inquiries yet.</div>
+          ) : (
+            <div className="space-y-4">
+              {inquiries.map((inquiry) => (
+                <article key={inquiry.id} className="bg-white border border-amber-100 rounded-2xl p-4 sm:p-5 shadow-sm">
+                  <div className="flex flex-wrap justify-between gap-3">
+                    <div>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <h4 className="font-bold text-amber-950">{inquiry.name}</h4>
+                        <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${inquiry.status === "contacted" ? "bg-emerald-100 text-emerald-800" : "bg-amber-100 text-amber-800"}`}>
+                          {inquiry.status === "contacted" ? "Contacted" : "New"}
+                        </span>
+                      </div>
+                      <p className="text-[10px] text-amber-900/50 mt-1">{inquiry.id} · {new Date(inquiry.createdAt).toLocaleString()}</p>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <a href={`mailto:${inquiry.email}`} className="inline-flex items-center gap-1.5 px-3 py-2 bg-purple-50 hover:bg-purple-100 text-purple-800 rounded-lg text-[10px] font-bold">
+                        <Mail size={13} /> Email
+                      </a>
+                      <a href={`tel:${inquiry.phone}`} className="inline-flex items-center gap-1.5 px-3 py-2 bg-purple-50 hover:bg-purple-100 text-purple-800 rounded-lg text-[10px] font-bold">
+                        <Phone size={13} /> Call
+                      </a>
+                      <button type="button" onClick={() => handleInquiryStatus(inquiry, inquiry.status === "contacted" ? "new" : "contacted")} disabled={inquiryActionLoading === inquiry.id} className="inline-flex items-center gap-1.5 px-3 py-2 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 rounded-lg text-[10px] font-bold cursor-pointer disabled:opacity-50">
+                        <Check size={13} /> {inquiry.status === "contacted" ? "Reopen" : "Mark Contacted"}
+                      </button>
+                      <button type="button" onClick={() => handleInquiryDelete(inquiry)} disabled={inquiryActionLoading === inquiry.id} className="inline-flex items-center gap-1.5 px-3 py-2 bg-rose-50 hover:bg-rose-100 text-rose-700 rounded-lg text-[10px] font-bold cursor-pointer disabled:opacity-50">
+                        <Trash2 size={13} /> Delete
+                      </button>
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-2 mt-3 text-xs text-amber-900">
+                    <p><strong>Email:</strong> {inquiry.email}</p>
+                    <p><strong>Phone:</strong> {inquiry.phone}</p>
+                  </div>
+                  <p className="mt-3 p-3 bg-amber-50/70 border border-amber-100 rounded-xl text-sm text-amber-950 whitespace-pre-wrap">{inquiry.message}</p>
+                  {(inquiry.photos || []).length > 0 && (
+                    <div className="flex flex-wrap gap-2 mt-3">
+                      {(inquiry.photos || []).map((photo, index) => (
+                        <a key={`${inquiry.id}-${index}`} href={photo} target="_blank" rel="noreferrer" aria-label={`Open reference photo ${index + 1}`}>
+                          <img src={photo} alt={`Reference photo ${index + 1}`} className="w-20 h-20 object-cover rounded-xl border border-amber-200 hover:opacity-80" />
+                        </a>
+                      ))}
+                    </div>
+                  )}
+                </article>
+              ))}
+            </div>
+          )}
+        </section>
       )}
 
       {activeTab === "holidays" && (

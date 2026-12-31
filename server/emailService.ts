@@ -220,7 +220,7 @@ export function enqueueInquiryEmail(
     email: inquiry.email,
     phone: inquiry.phone,
     message: inquiry.message,
-    photoCount: inquiry.photos?.length || 0,
+    photoUrls: inquiry.photos || [],
     createdAt: inquiry.createdAt,
   });
 

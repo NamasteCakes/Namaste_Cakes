@@ -37,7 +37,7 @@ export const translations = {
 
     // Pickup fulfillment
     pickup_title: "Storefront Pickup (All Days 10:00 AM – 1:00 PM)",
-    pickup_subtitle: "Collect fresh from our boutique outlets in Amsterdam, Utrecht, or Rotterdam.",
+    pickup_subtitle: "Collect your fresh cake from our Amsterdam boutique.",
     pickup_only_badge: "Storefront Pickup Only (Delivery Currently Paused)",
     pickup_time_slot_label: "Pickup Time Window",
     pickup_time_slot_value: "10:00 AM - 01:00 PM (All days)",
@@ -147,7 +147,7 @@ export const translations = {
 
     chatbot_ans_advance: "📅 Standard Custom Designs require at least 48 hours notice. Larger Celebration Cakes require 14 days (2 weeks). Off-the-shelf Bento cakes require 24 hours advance order.",
     chatbot_ans_hours: "⏰ We are open all days of the week! Store pickup hours are 10:00 AM – 1:00 PM (Monday through Sunday).",
-    chatbot_ans_pickup: "🏪 We offer Storefront Pickup at our 3 Dutch outlets: Amsterdam Central, Utrecht City, and Rotterdam Plaza. Home delivery is currently paused.",
+    chatbot_ans_pickup: "🏪 Storefront pickup is available at our Amsterdam Central boutique. Home delivery is currently paused.",
     chatbot_ans_allergens: "🌱 We bake delicious Eggless, Nut-Free, Dairy-Free, and Gluten-Free cakes. Please always specify your allergies in the order notes!",
 
     // Footer
@@ -408,7 +408,7 @@ export const translations = {
 
     // Pickup fulfillment
     pickup_title: "Afhalen in de Winkel (Alle Dagen 10:00 – 13:00 uur)",
-    pickup_subtitle: "Haal uw verse taart op bij onze vestigingen in Amsterdam, Utrecht of Rotterdam.",
+    pickup_subtitle: "Haal uw verse taart op bij onze boetiek in Amsterdam.",
     pickup_only_badge: "Alleen Afhalen in Winkel (Bezorging Momenteel Gepauzeerd)",
     pickup_time_slot_label: "Ophaal Tijdvak",
     pickup_time_slot_value: "10:00 - 13:00 uur (Alle dagen)",
@@ -518,7 +518,7 @@ export const translations = {
 
     chatbot_ans_advance: "📅 Standaard op maat gemaakte taarten vereisen minimaal 48 uur van tevoren. Grote feesttaarten vereisen 14 dagen (2 weken). Bento-taarten vereisen 24 uur vooraf.",
     chatbot_ans_hours: "⏰ Wij zijn alle dagen van de week geopend! Ophaaluren in de winkel zijn van 10:00 tot 13:00 uur (maandag t/m zondag).",
-    chatbot_ans_pickup: "🏪 U kunt uw bestelling afhalen bij onze 3 winkels: Amsterdam Centraal, Utrecht Centrum en Rotterdam Plaza. Thuisbezorging is momenteel gepauzeerd.",
+    chatbot_ans_pickup: "🏪 U kunt uw bestelling afhalen bij onze boetiek in Amsterdam Centraal. Thuisbezorging is momenteel gepauzeerd.",
     chatbot_ans_allergens: "🌱 Wij bakken heerlijke eivrije, notenvrije, zuivelvrije en glutenvrije opties. Vermeld eventuele allergieën altijd in de bestelnotities!",
 
     // Footer

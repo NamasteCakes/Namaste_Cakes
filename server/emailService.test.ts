@@ -10,6 +10,7 @@ import {
 } from "./emailService";
 import { decryptResetEmailContent } from "./passwordResetCrypto";
 import {
+  inquiryAdminTemplate,
   orderPlacedCustomerTemplate,
   orderReadyTemplate,
   registrationAdminTemplate,
@@ -35,6 +36,28 @@ test("registration notification escapes user data and includes HTML and text", (
   assert.equal(template.html.includes(`<img src=x`), false);
   assert.equal(template.html.includes("&lt;img src=x"), true);
   assert.match(template.text, /customer@example\.com/);
+});
+
+test("inquiry notification renders reference photos and rejects unsafe photo URLs", () => {
+  const template = inquiryAdminTemplate({
+    storeName: "Cake Shop",
+    inquiryId: "INQ-1",
+    name: "A Customer",
+    email: "customer@example.com",
+    phone: "+31 6 12345678",
+    message: "Please make this cake.",
+    photoUrls: [
+      "https://images.example.com/cake.jpg",
+      "javascript:alert(1)",
+    ],
+    createdAt: "2026-12-24T00:00:00.000Z",
+  });
+
+  assert.match(template.html, /<img src="https:\/\/images\.example\.com\/cake\.jpg"/);
+  assert.match(template.html, /<a href="https:\/\/images\.example\.com\/cake\.jpg"/);
+  assert.doesNotMatch(template.html, /javascript:/);
+  assert.match(template.text, /Photo 1: https:\/\/images\.example\.com\/cake\.jpg/);
+  assert.doesNotMatch(template.text, /javascript:/);
 });
 
 test("order confirmation and ready templates include order details in both formats", () => {

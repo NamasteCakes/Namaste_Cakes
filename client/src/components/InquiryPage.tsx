@@ -162,9 +162,7 @@ export const InquiryPage: React.FC = () => {
                 <span className="text-[10px] uppercase tracking-[0.12em] text-[#85465b] font-extrabold block mb-1">
                   {isNl ? "Ophaallocaties" : "Storefront Locations"}
                 </span>
-                <p>• Amsterdam Central (Nieuwezijds 45)</p>
-                <p>• Utrecht City (Oudegracht 112)</p>
-                <p>• Rotterdam Plaza (Lijnbaan 78)</p>
+                <p>• Amsterdam Central (Prins Hendrikkade 25, 1012 TM)</p>
               </div>
             </div>
           </div>

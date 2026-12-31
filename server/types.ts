@@ -71,6 +71,7 @@ export interface OrderItem {
 export interface AddonGiftItem {
   id: string;
   name: string;
+  name_nl?: string;
   price: number;
   quantity: number;
   image: string;
@@ -232,5 +233,6 @@ export interface Inquiry {
   message: string;
   photos: string[];
   createdAt: string;
+  status?: "new" | "contacted";
 }
 

@@ -33,7 +33,7 @@ export interface InquiryAdminEmailData {
   email: string;
   phone: string;
   message: string;
-  photoCount: number;
+  photoUrls: string[];
   createdAt: string;
 }
 
@@ -186,6 +186,23 @@ export function passwordResetTemplate(data: PasswordResetEmailData): EmailTempla
 }
 
 export function inquiryAdminTemplate(data: InquiryAdminEmailData): EmailTemplate {
+  const photos = data.photoUrls.filter((url) => /^https?:\/\//i.test(url) || /^data:image\/(?:png|jpe?g|webp|gif);base64,/i.test(url));
+  const photoGallery = photos.length
+    ? `<div style="margin:0 0 16px;"><strong>Reference Photos (${photos.length}):</strong><div style="display:flex;flex-wrap:wrap;gap:10px;margin-top:8px;">${photos
+        .map((url, index) => {
+          const safeUrl = escapeHtml(url);
+          const image = `<img src="${safeUrl}" alt="Reference photo ${index + 1}" style="display:block;width:160px;height:160px;object-fit:cover;border:1px solid #eadadd;border-radius:8px;">`;
+          return /^https?:\/\//i.test(url)
+            ? `<a href="${safeUrl}" target="_blank" rel="noopener noreferrer" style="display:inline-block;">${image}</a>`
+            : image;
+        })
+        .join("")}</div></div>`
+    : `<p style="margin:0 0 12px;"><strong>Reference Photos:</strong> None attached</p>`;
+  const publicPhotoUrls = photos.filter((url) => /^https?:\/\//i.test(url));
+  const photoText = photos.length
+    ? `${photos.length} reference photo(s) are shown in the HTML email.${publicPhotoUrls.length ? `\n${publicPhotoUrls.map((url, index) => `Photo ${index + 1}: ${url}`).join("\n")}` : ""}`
+    : "Photos: None attached";
+
   return {
     subject: `New customer inquiry (${data.inquiryId}) - ${data.storeName}`,
     html: layout(
@@ -195,10 +212,10 @@ export function inquiryAdminTemplate(data: InquiryAdminEmailData): EmailTemplate
        <p style="margin:0 0 8px;"><strong>Name:</strong> ${escapeHtml(data.name)}</p>
        <p style="margin:0 0 8px;"><strong>Email:</strong> ${escapeHtml(data.email)}</p>
        <p style="margin:0 0 8px;"><strong>Phone:</strong> ${escapeHtml(data.phone)}</p>
-       <p style="margin:0 0 12px;"><strong>Reference Photos:</strong> ${escapeHtml(data.photoCount)}</p>
+       ${photoGallery}
        <p style="margin:0 0 6px;"><strong>Message:</strong></p>
        <p style="margin:0;white-space:pre-wrap;background:#fbf6f2;padding:12px;border-radius:10px;border:1px solid #eadadd;">${escapeHtml(data.message)}</p>`,
     ),
-    text: `${data.storeName}\nNew website inquiry (${data.inquiryId})\n\nName: ${data.name}\nEmail: ${data.email}\nPhone: ${data.phone}\nPhotos: ${data.photoCount}\n\nMessage:\n${data.message}`,
+    text: `${data.storeName}\nNew website inquiry (${data.inquiryId})\n\nName: ${data.name}\nEmail: ${data.email}\nPhone: ${data.phone}\n${photoText}\n\nMessage:\n${data.message}`,
   };
 }

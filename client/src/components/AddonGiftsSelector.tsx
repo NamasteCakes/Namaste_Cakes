@@ -18,8 +18,10 @@ export const AddonGiftsSelector: React.FC<AddonGiftsSelectorProps> = ({
   const isNl = lang === "nl";
   const isSelected = (id: string) => selectedAddons.some((a) => a.id === id);
 
-  const getAddonName = (name: string) => {
-    if (!isNl) return name;
+  const getAddonName = (addon: AddonGiftItem) => {
+    if (!isNl) return addon.name;
+    if (addon.name_nl) return addon.name_nl;
+    const { name } = addon;
     if (name.includes("Candles")) return "Sprankelende Feestkaarsen (Set van 6)";
     if (name.includes("Rose")) return "Romantisch Boeket Verse Rozen";
     if (name.includes("Greeting Card") || name.includes("Calligraphy")) return "Handgeschreven Luxe Wenskaart";
@@ -66,7 +68,7 @@ export const AddonGiftsSelector: React.FC<AddonGiftsSelectorProps> = ({
 
               <div>
                 <h5 className="font-semibold text-gray-900 text-xs line-clamp-2 leading-tight mb-1">
-                  {getAddonName(addon.name)}
+                  {getAddonName(addon)}
                 </h5>
                 <div className="flex items-center justify-between pt-1">
                   <span className="font-bold text-amber-800 text-xs">

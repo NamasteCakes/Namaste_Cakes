@@ -166,8 +166,8 @@ export default function AiCakeAssistant({ currentSelection }: AiCakeAssistantPro
       // Friendly, reliable fallback from Muffin
       const fallbackReply =
         lang === "nl"
-          ? "Namaste! 🙏🧁 Ik ben Muffin van Namaste Cake. Wij zijn elke dag geopend van 10:00 tot 13:00 uur voor winkelafhaal in Amsterdam, Utrecht en Rotterdam. Kant-en-klare bento-taarten zijn klaar met 24 uur vooraf, en maatwerk taarten vereisen 14 dagen. Waarmee kan ik u helpen?"
-          : "Namaste! 🙏🧁 I'm Muffin from Namaste Cake. We are open all days from 10:00 AM – 1:00 PM for store pickup in Amsterdam, Utrecht, and Rotterdam. Bento cakes require 24 hours advance notice, and custom cakes require 14 days. How can I help you?";
+          ? "Namaste! 🙏🧁 Ik ben Muffin van Namaste Cake. Wij zijn elke dag geopend van 10:00 tot 13:00 uur voor winkelafhaal in Amsterdam. Kant-en-klare bento-taarten zijn klaar met 24 uur vooraf, en maatwerk taarten vereisen 14 dagen. Waarmee kan ik u helpen?"
+          : "Namaste! 🙏🧁 I'm Muffin from Namaste Cake. We are open all days from 10:00 AM – 1:00 PM for store pickup in Amsterdam. Bento cakes require 24 hours advance notice, and custom cakes require 14 days. How can I help you?";
 
       setMessages((prev) => [...prev, { sender: "ai", text: fallbackReply }]);
     } finally {
